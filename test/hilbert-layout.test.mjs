@@ -242,6 +242,26 @@ test('layoutItems rejects impossible geometry and bad input', () => {
   assert.throws(() => layoutItems(Array.from({ length: 5 }, (_, i) => i), { width: 10, gap: 10 }), RangeError);
 });
 
+test('the upstream ES build exposes the named exports the module relies on', async () => {
+  // The CJS/UMD build hangs the functions on module.exports, the ES build (what
+  // bundlers and browsers pick) has named exports only. Losing that distinction
+  // breaks the browser build at runtime, not in Node, so guard it here.
+  const { readFileSync } = await import('node:fs');
+  const { createRequire } = await import('node:module');
+  const { pathToFileURL } = await import('node:url');
+
+  const require = createRequire(import.meta.url);
+  const pkgPath = require.resolve('hilbert-curve/package.json');
+  const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
+  const esBuild = pkg.module ?? pkg.exports?.['.']?.import ?? pkg.main;
+  assert.ok(esBuild, 'hilbert-curve must declare an ES build');
+
+  const source = readFileSync(new URL(esBuild, pathToFileURL(pkgPath)), 'utf8');
+  const exportClause = source.match(/export\s*\{([^}]*)\}/)?.[1] ?? '';
+  assert.match(exportClause, /indexToPoint/, 'ES build must export indexToPoint by name');
+  assert.match(exportClause, /pointToIndex/, 'ES build must export pointToIndex by name');
+});
+
 test('layoutItems does not mutate its input', () => {
   const items = [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }, { id: 'e' }];
   const snapshot = items.map((i) => i.id);

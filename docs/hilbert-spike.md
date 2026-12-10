@@ -37,3 +37,17 @@ centres of consecutive cells, which `curveCells(order)` already yields.
 Both libraries return plausible-looking garbage for out-of-range input, so
 `lib/hilbert-layout.mjs` validates distances, coordinates and orders itself
 rather than passing bad numbers through.
+
+## Follow-up found while integrating
+
+`hilbert-curve` publishes two builds with different shapes. The CJS/UMD build
+(`main`) puts the functions on `module.exports`, so `import hilbertCurve from
+'hilbert-curve'` works in Node through CJS interop. The ES build (`module`, which
+bundlers and browsers pick) exports `construct`, `indexToPoint` and `pointToIndex`
+as **named exports only** — there is no default export, so that same import form
+silently yields `undefined` in the browser. `lib/hilbert-layout.mjs` therefore
+resolves the module by checking for `indexToPoint` on the namespace first, and
+`test/hilbert-layout.test.mjs` asserts the ES build's export clause, so the
+browser build cannot regress unnoticed. Node's own test run cannot catch this
+class of bug on its own.
+

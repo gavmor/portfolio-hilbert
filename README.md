@@ -61,6 +61,22 @@ Notes:
 - Geometry is delegated to [`hilbert-curve`](https://www.npmjs.com/package/hilbert-curve)
   2.0.5, not hand-rolled (issue #1). The comparison against `d3-hilbert` that led
   to that choice is in [docs/hilbert-spike.md](docs/hilbert-spike.md).
+- The dependency ships a CJS/UMD build (functions on `module.exports`) and an ES
+  build (named exports only, no default). `lib/hilbert-layout.mjs` resolves
+  whichever one it is handed, so the module works under Node, a bundler, and a
+  plain browser with no build step:
+
+  ```html
+  <script type="importmap">
+    { "imports": { "hilbert-curve": "./node_modules/hilbert-curve/dist/hilbert-curve.esm.js" } }
+  </script>
+  <script type="module">
+    import { layoutItems } from './lib/hilbert-layout.mjs';
+  </script>
+  ```
+
+  That import-map setup was verified in a real browser: 20 items laid out on an
+  order-3 curve, 20 rects rendered, curve path drawn through all 64 cells.
 
 ## Tests
 
