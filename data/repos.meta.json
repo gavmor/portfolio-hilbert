@@ -1,0 +1,17 @@
+{
+  "source": "gh repo list gavmor",
+  "generated_at": "2026-12-10T19:09:39.303Z",
+  "ordering": "pushed_at descending, ties by name ascending",
+  "filters": {
+    "private": "excluded (shown only when the overlay sets showPrivate: true)",
+    "forks": "excluded",
+    "archived": "included only when the overlay lists the repo"
+  },
+  "counts": {
+    "fetched": 298,
+    "private_skipped": 91,
+    "forks_skipped": 81,
+    "archived_skipped": 1,
+    "emitted": 125
+  }
+}

@@ -1,0 +1,4 @@
+{
+  "$comment": "Hand-curated overlay for what GitHub does not know. Merged onto data/repos.json by repo name. This is the only hand-edited data file. Fields per repo: blurb (replaces the API description), screenshots (array of {src, alt}), featured (bool), hidden (bool), liveUrl (string), showPrivate (bool, opts a private repo in). An entry also opts an archived repo in, per issue #1. See docs/data.md.",
+  "repos": {}
+}

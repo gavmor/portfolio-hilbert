@@ -1,0 +1,208 @@
+// Tests for the portfolio data layer. Run with: node --test scripts/
+//
+// Two kinds of assertion, per issue #1's acceptance criteria:
+//   1. rules proven on synthetic GitHub records (private/forks/archived/overlay/order);
+//   2. the committed data/repos.json actually satisfies them.
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { normalizeRepo, selectRepos, sortRepos, validate } from './fetch_repos.mjs';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+
+/** Minimal `gh repo list --json` record. */
+function raw(name, overrides = {}) {
+  return {
+    name,
+    description: `${name} description`,
+    primaryLanguage: { name: 'Python' },
+    stargazerCount: 3,
+    repositoryTopics: [{ name: 'b' }, { name: 'a' }],
+    createdAt: '2020-01-01T00:00:00Z',
+    pushedAt: '2024-01-01T00:00:00Z',
+    url: `https://github.com/gavmor/${name}`,
+    diskUsage: 128,
+    isPrivate: false,
+    isFork: false,
+    isArchived: false,
+    visibility: 'PUBLIC',
+    homepageUrl: '',
+    ...overrides,
+  };
+}
+
+test('normalizeRepo maps GitHub fields to the portfolio record shape', () => {
+  const record = normalizeRepo(raw('alpha'));
+  assert.deepEqual(record, {
+    name: 'alpha',
+    description: 'alpha description',
+    language: 'Python',
+    stars: 3,
+    topics: ['a', 'b'],
+    created_at: '2020-01-01T00:00:00Z',
+    pushed_at: '2024-01-01T00:00:00Z',
+    html_url: 'https://github.com/gavmor/alpha',
+    size: 128,
+    homepage: null,
+    visibility: 'public',
+    fork: false,
+    archived: false,
+    live_url: null,
+    screenshots: [],
+    featured: false,
+    hidden: false,
+    curated: false,
+  });
+});
+
+test('normalizeRepo tolerates a repo with no description, language or topics', () => {
+  const record = normalizeRepo(
+    raw('bare', { description: '', primaryLanguage: null, repositoryTopics: null, homepageUrl: '' }),
+  );
+  assert.equal(record.description, null);
+  assert.equal(record.language, null);
+  assert.deepEqual(record.topics, []);
+  assert.equal(record.homepage, null);
+});
+
+test('private repos are excluded by default', () => {
+  const repos = selectRepos([raw('public-one'), raw('secret', { isPrivate: true, visibility: 'PRIVATE' })]);
+  assert.deepEqual(repos.map((r) => r.name), ['public-one']);
+});
+
+test('a private repo without showPrivate never reaches the output', () => {
+  const overlay = { repos: { secret: { blurb: 'curated', featured: true } } };
+  const repos = selectRepos([raw('secret', { isPrivate: true, visibility: 'PRIVATE' })], { overlay });
+  assert.deepEqual(repos, []);
+});
+
+test('showPrivate emits the overlay blurb, never the API description', () => {
+  const overlay = { repos: { secret: { blurb: 'A case study.', showPrivate: true } } };
+  const [repo] = selectRepos(
+    [raw('secret', { isPrivate: true, visibility: 'PRIVATE', description: 'internal secrets' })],
+    { overlay },
+  );
+  assert.equal(repo.name, 'secret');
+  assert.equal(repo.visibility, 'private');
+  assert.equal(repo.description, 'A case study.');
+  assert.equal(repo.curated, true);
+});
+
+test('forks are excluded by default and flagged when included', () => {
+  const forked = raw('a-fork', { isFork: true });
+  assert.deepEqual(selectRepos([raw('mine'), forked]).map((r) => r.name), ['mine']);
+  const included = selectRepos([raw('mine'), forked], { includeForks: true });
+  assert.deepEqual(included.map((r) => r.name).sort(), ['a-fork', 'mine']);
+  assert.equal(included.find((r) => r.name === 'a-fork').fork, true);
+});
+
+test('archived repos need an overlay entry', () => {
+  const archived = raw('old', { isArchived: true });
+  assert.deepEqual(selectRepos([archived]), []);
+  const [kept] = selectRepos([archived], { overlay: { repos: { old: { featured: true } } } });
+  assert.equal(kept.name, 'old');
+  assert.equal(kept.archived, true);
+  assert.deepEqual(selectRepos([archived], { includeArchived: true }).map((r) => r.name), ['old']);
+});
+
+test('overlay curation adds screenshots, live URL, featured and hidden', () => {
+  const overlay = {
+    repos: {
+      alpha: {
+        blurb: 'Better blurb.',
+        liveUrl: 'https://alpha.example',
+        screenshots: [{ src: 'img/alpha.png', alt: 'Alpha' }],
+        featured: true,
+        hidden: true,
+      },
+    },
+  };
+  const [repo] = selectRepos([raw('alpha')], { overlay });
+  assert.equal(repo.description, 'Better blurb.');
+  assert.equal(repo.live_url, 'https://alpha.example');
+  assert.deepEqual(repo.screenshots, [{ src: 'img/alpha.png', alt: 'Alpha' }]);
+  assert.equal(repo.featured, true);
+  assert.equal(repo.hidden, true);
+  assert.equal(repo.curated, true);
+});
+
+test('output is ordered by pushed_at descending, ties by name ascending', () => {
+  const repos = selectRepos([
+    raw('b', { pushedAt: '2024-05-01T00:00:00Z' }),
+    raw('a', { pushedAt: '2024-05-01T00:00:00Z' }),
+    raw('newest', { pushedAt: '2025-01-01T00:00:00Z' }),
+    raw('oldest', { pushedAt: '2013-10-27T04:45:29Z' }),
+  ]);
+  assert.deepEqual(repos.map((r) => r.name), ['newest', 'a', 'b', 'oldest']);
+});
+
+test('sortRepos is stable and does not depend on input order', () => {
+  const records = ['x', 'y', 'z'].map((name, index) => ({
+    name,
+    pushed_at: `2024-01-0${index + 1}T00:00:00Z`,
+  }));
+  const forward = sortRepos(records).map((r) => r.name);
+  const backward = sortRepos(records.slice().reverse()).map((r) => r.name);
+  assert.deepEqual(forward, ['z', 'y', 'x']);
+  assert.deepEqual(backward, forward);
+});
+
+test('validate rejects duplicate names and misordered output', () => {
+  const ok = selectRepos([raw('a'), raw('b')]);
+  assert.doesNotThrow(() => validate(ok));
+  assert.throws(() => validate([ok[1], ok[0]]), /not ordered/);
+  assert.throws(() => validate([ok[0], { ...ok[0] }]), /duplicate/);
+});
+
+test('committed data/repos.json holds only public, non-fork repos, newest push first', () => {
+  const repos = JSON.parse(readFileSync(join(ROOT, 'data', 'repos.json'), 'utf8'));
+  assert.ok(Array.isArray(repos), 'data/repos.json must be a JSON array');
+  assert.ok(repos.length > 0, 'data/repos.json is empty');
+
+  for (const repo of repos) {
+    assert.equal(repo.visibility, 'public', `${repo.name} is not public`);
+    assert.equal(repo.fork, false, `${repo.name} is a fork`);
+    assert.equal(repo.archived, false, `${repo.name} is archived without an overlay entry`);
+    assert.deepEqual(
+      Object.keys(repo).sort(),
+      [
+        'archived',
+        'created_at',
+        'curated',
+        'description',
+        'featured',
+        'fork',
+        'hidden',
+        'homepage',
+        'html_url',
+        'language',
+        'live_url',
+        'name',
+        'pushed_at',
+        'screenshots',
+        'size',
+        'stars',
+        'topics',
+        'visibility',
+      ].sort(),
+      `${repo.name} has an unexpected field set`,
+    );
+    assert.equal(repo.html_url, `https://github.com/gavmor/${repo.name}`);
+    assert.ok(!Number.isNaN(Date.parse(repo.pushed_at)), `${repo.name} has a bad pushed_at`);
+    assert.ok(!Number.isNaN(Date.parse(repo.created_at)), `${repo.name} has a bad created_at`);
+  }
+
+  // The ordering the Hilbert layout depends on.
+  for (let i = 1; i < repos.length; i += 1) {
+    const previous = repos[i - 1];
+    const current = repos[i];
+    const ordered =
+      previous.pushed_at > current.pushed_at ||
+      (previous.pushed_at === current.pushed_at && previous.name < current.name);
+    assert.ok(ordered, `tiles are not ordered by pushed_at desc: ${previous.name} -> ${current.name}`);
+  }
+});

@@ -1,0 +1,12 @@
+{
+  "name": "portfolio-hilbert",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Gavin's projects on a Hilbert curve.",
+  "scripts": {
+    "data": "node scripts/fetch_repos.mjs",
+    "data:check": "node scripts/fetch_repos.mjs --check",
+    "test": "node --test scripts/"
+  }
+}
