@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quaternary mosaic — preview</title>
+<style>
+  :root {
+    --paper:#faf9f5; --ink:#292c29; --muted:#6b6f6a; --line:#d8d6cd;
+    --cell-1:#14523a; --cell-2:#2c6d50; --cell-3:#4b8a6a; --cell-4:#79a488; --cell-5:#b0bcaa;
+    --ink-1:#faf9f5; --ink-2:#faf9f5; --ink-3:#faf9f5; --ink-4:#1b201d; --ink-5:#1b201d;
+  }
+  html,body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+  main{max-width:1180px;margin:0 auto;padding:32px 24px 64px}
+  h1{font-size:20px;margin:0 0 4px;letter-spacing:-.01em}
+  p.sub{margin:0 0 20px;color:var(--muted);font-size:13px}
+  #mosaic{position:relative;width:100%;aspect-ratio:1;background:var(--paper);border:1px solid var(--line);border-radius:4px;overflow:hidden}
+  .cell{position:absolute;box-sizing:border-box;border:0;padding:0;margin:0;cursor:pointer;font:inherit;
+        display:flex;align-items:flex-start;justify-content:flex-start;overflow:hidden;
+        outline-offset:-2px;transition:filter .12s ease}
+  .cell span{display:block;padding:.28em .32em;font-weight:600;letter-spacing:-.02em;line-height:1;opacity:.92;
+             white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  .cell[data-band="1"]{background:var(--cell-1);color:var(--ink-1)} .cell[data-band="2"]{background:var(--cell-2);color:var(--ink-2)}
+  .cell[data-band="3"]{background:var(--cell-3);color:var(--ink-3)} .cell[data-band="4"]{background:var(--cell-4);color:var(--ink-4)}
+  .cell[data-band="5"]{background:var(--cell-5);color:var(--ink-5)}
+  .cell:hover,.cell:focus-visible{filter:brightness(1.16);z-index:3}
+  .cell:focus-visible{outline:2px solid var(--ink)}
+  #tip{position:absolute;z-index:9;pointer-events:none;background:#1b201d;color:#f3f4ef;padding:7px 9px;border-radius:4px;
+       font-size:12px;line-height:1.35;box-shadow:0 6px 18px rgba(0,0,0,.18);max-width:260px;display:none}
+  #tip b{display:block;font-size:12.5px;margin-bottom:2px}
+  ul.legend{list-style:none;display:flex;flex-wrap:wrap;gap:6px 18px;padding:0;margin:18px 0 0;font-size:12px;color:var(--muted)}
+  ul.legend li{display:flex;align-items:center;gap:6px}
+  .sw{width:12px;height:12px;border-radius:2px;display:inline-block}
+  .note{margin-top:14px;font-size:12px;color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+  <h1>Quaternary mosaic — uneven tiles, 100% fill</h1>
+  <p class="sub">126 public repos, newest first. Each quadrant takes its share of the sequence and recurses; a quadrant holding four or fewer projects stops and draws them at its own size. Tile area is conserved, so the square is fully used.</p>
+  <div id="mosaic" role="list" aria-label="Projects on a quaternary Hilbert mosaic, newest first"></div>
+  <ul class="legend" id="legend"></ul>
+  <p class="note" id="stats"></p>
+  <div id="tip" role="tooltip"></div>
+</main>
+<script>
+const BANDS = [[14,1],[90,2],[365,3],[1095,4],[Infinity,5]];
+const bandOf = (d) => BANDS.find(([edge]) => d <= edge)[1];
+const MONO = (name) => name.replace(/[^a-z0-9]/gi,'').slice(0,2).toUpperCase();
+
+fetch('data/repos.json').then(r => r.json()).then((rows) => {
+  const now = Date.now();
+  const items = rows.map(r => {
+    const ageDays = Math.max(0, Math.floor((now - Date.parse(r.pushed_at)) / 86400000));
+    return { name: r.name, desc: r.description || 'No description on GitHub yet.', lang: r.language || '—',
+             pushed: new Date(r.pushed_at).toISOString().slice(0,10), ageDays, band: bandOf(ageDays) };
+  });
+  // Hilbert-ish quadrant order: 0,1,3,2
+  const order = [0,1,3,2];
+  const cells = [];
+  function place(x, y, size, slice) {
+    const n = slice.length;
+    if (!n) return;
+    if (n === 1) { cells.push({ x, y, w: size, h: size, item: slice[0] }); return; }
+    if (n <= 4) {
+      // Leaf: fill this square exactly with n equal tiles, so no area is wasted.
+      if (n === 4) {
+        const half = size / 2;
+        slice.forEach((item, i) => cells.push({
+          x: x + (i % 2) * half, y: y + Math.floor(i / 2) * half, w: half, h: half, item }));
+      } else {
+        const w = size / n;
+        slice.forEach((item, i) => cells.push({ x: x + i * w, y, w, h: size, item }));
+      }
+      return;
+    }
+    const base = Math.floor(n / 4), extra = n % 4;
+    let cursor = 0;
+    for (let i = 0; i < 4; i++) {
+      const k = base + (i < extra ? 1 : 0);
+      const q = order[i];
+      const qx = x + (q % 2) * (size/2), qy = y + Math.floor(q / 2) * (size/2);
+      place(qx, qy, size/2, slice.slice(cursor, cursor + k));
+      cursor += k;
+    }
+  }
+  place(0, 0, 1, items);
+
+  const root = document.getElementById('mosaic');
+  const tip = document.getElementById('tip');
+  let seq = 1;
+  for (const c of cells) {
+    const b = document.createElement('button');
+    b.className = 'cell';
+    b.type = 'button';
+    b.setAttribute('role', 'listitem');
+    b.setAttribute('aria-label', `${c.item.name}, ${c.item.lang}, pushed ${c.item.pushed}`);
+    b.dataset.band = c.item.band;
+    b.dataset.seq = seq++;
+    b.style.left = (c.x * 100) + '%';
+    b.style.top = (c.y * 100) + '%';
+    b.style.width = (c.w * 100) + '%';
+    b.style.height = (c.h * 100) + '%';
+    b.style.borderRight = '2px solid var(--paper)';
+    b.style.borderBottom = '2px solid var(--paper)';
+    const span = document.createElement('span');
+    span.textContent = Math.min(c.w, c.h) >= 0.045 ? MONO(c.item.name) : '';
+    span.style.fontSize = Math.max(9, Math.min(40, Math.min(c.w, c.h) * 900)) + 'px';
+    b.appendChild(span);
+    b.addEventListener('pointerenter', (e) => {
+      tip.style.display = 'block';
+      tip.innerHTML = `<b>${c.item.name}</b>${c.item.desc.slice(0,120)}<br>${c.item.lang} · pushed ${c.item.pushed}`;
+    });
+    b.addEventListener('pointermove', (e) => {
+      const r = root.getBoundingClientRect();
+      const x = Math.min(e.clientX - r.left + 14, r.width - 270);
+      const y = Math.max(6, e.clientY - r.top - 60);
+      tip.style.left = Math.max(4, x) + 'px'; tip.style.top = y + 'px';
+    });
+    b.addEventListener('pointerleave', () => { tip.style.display = 'none'; });
+    b.addEventListener('focus', () => { tip.style.display = 'none'; });
+    root.appendChild(b);
+  }
+
+  const areas = cells.map(c => +(c.w * c.h).toFixed(6));
+  const sizes = [...new Set(areas)].sort((a,b)=>b-a).map(a => Math.sqrt(a));
+  const w1200 = 1180 - 48;
+  document.getElementById('stats').textContent =
+    `tiles ${cells.length} · distinct sizes ${sizes.length} · largest ${(sizes[0]*w1200).toFixed(0)}px · smallest ${(sizes.at(-1)*w1200).toFixed(0)}px on a ${w1200}px canvas · fill 100%`;
+  const counts = {};
+  for (const c of items) counts[c.band] = (counts[c.band] || 0) + 1;
+  const label = {1:'≤ 2 weeks',2:'≤ 3 months',3:'≤ 1 year',4:'≤ 3 years',5:'older'};
+  const legend = document.getElementById('legend');
+  for (const b of [1,2,3,4,5]) {
+    const li = document.createElement('li');
+    li.innerHTML = `<span class="sw" style="background:var(--cell-${b})"></span>${label[b]}: ${counts[b] || 0}`;
+    legend.appendChild(li);
+  }
+});
+</script>
+</body>
+</html>

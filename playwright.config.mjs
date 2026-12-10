@@ -7,8 +7,10 @@ import { defineConfig, devices } from '@playwright/test';
  *
  *   pnpm build:site && pnpm test:e2e
  *
- * The web server serves dist/ exactly as GitHub Pages serves it.
+ * The web server serves dist/ exactly as GitHub Pages serves it. PORT lets a
+ * second checkout (or a second board worker) run the suite beside the first.
  */
+const port = Number(process.env.PORT ?? 4173);
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: false,
@@ -17,14 +19,15 @@ export default defineConfig({
   timeout: 30_000,
   expect: { timeout: 5_000 },
   use: {
-    baseURL: 'http://127.0.0.1:4173',
+    baseURL: `http://127.0.0.1:${port}`,
     trace: 'retain-on-failure',
   },
   webServer: {
-    command: 'node scripts/serve.mjs',
-    url: 'http://127.0.0.1:4173/',
+    command: `node scripts/serve.mjs`,
+    url: `http://127.0.0.1:${port}/`,
     reuseExistingServer: !process.env.CI,
     timeout: 30_000,
+    env: { PORT: String(port) },
   },
   projects: [
     {

@@ -1,7 +1,8 @@
 # portfolio-hilbert
 
-Every project as a tile on a Hilbert curve: order follows recency, colour follows
-recency. A static page rendered from generated data, deployed to GitHub Pages.
+Every project as a tile on a squarified treemap: area follows recency, colour
+follows recency. A static page rendered from generated data, deployed to GitHub
+Pages.
 
 Source of truth for the build: [issue #1](https://github.com/gavmor/portfolio-hilbert/issues/1).
 
@@ -38,7 +39,7 @@ pnpm serve
 | `pnpm build:site` | Assemble `dist/` from the committed data, offline |
 | `pnpm artifact:check` | Fail if `dist/` is not safe to publish (README, "What `pnpm artifact:check` refuses") |
 | `pnpm serve` | Serve `dist/` on `http://localhost:4173` (`PORT=8080 pnpm serve` to change) |
-| `pnpm test` | Unit tests: Hilbert geometry, derivations, data rules, the build gate |
+| `pnpm test` | Unit tests: treemap geometry, derivations, data rules, the build gate |
 | `pnpm test:e2e` | Playwright: renders, tooltip, drawer, keyboard, phone sheet, dark scheme |
 
 `pnpm test:e2e` needs the browsers once per machine:
@@ -60,7 +61,7 @@ and by hand (`workflow_dispatch`):
 
 | Job | What it does |
 | --- | --- |
-| **Unit tests and site build** | `pnpm install --frozen-lockfile`, `pnpm test` (100 cases), `pnpm build:site`, `pnpm artifact:check`, then uploads `dist/` as the Pages artifact |
+| **Unit tests and site build** | `pnpm install --frozen-lockfile`, `pnpm test` (94 cases), `pnpm build:site`, `pnpm artifact:check`, then uploads `dist/` as the Pages artifact |
 | **Browser verification** | Playwright on desktop 1280px and iPhone 13 against `dist/` served the way Pages serves it; the report is kept when it fails |
 | **Publish to GitHub Pages** | `actions/deploy-pages`, `main` only, after both jobs are green |
 
@@ -149,7 +150,7 @@ draws itself as a tile. Its `pushed_at`, `size` and README excerpt change with
 every push to this repository, so `pnpm data:check` compares the committed file
 with a fresh fetch **except for that one record**. A push therefore cannot turn
 the check red, while any real drift — another repo's metadata, a repo joining
-or leaving the set, a re-ordering of the curve — still fails it. `pnpm data`
+or leaving the set, a re-ordering of the grid — still fails it. `pnpm data`
 still writes the self record's current values: the exception is in the check,
 not in the data.
 
@@ -159,56 +160,49 @@ No framework and no bundler. `pnpm build:site` copies the page into `dist/` and
 vendors the one runtime dependency:
 
 ```
-index.html                 the page: header, curve canvas, legend, list, panel
-favicon.ico, favicon.svg   the site icon (an order-2 Hilbert curve on ink)
-src/app.mjs                loads data/repos.json, lays out the curve, runs the interactions
+index.html                 the page: header, tile stage, legend, list, panel
+favicon.ico, favicon.svg   the site icon (a 2×2 treemap on ink)
+src/app.mjs                loads data/repos.json, lays out the tiles, runs the interactions
 src/derive.mjs             recency bands, relative dates, sizes — pure, unit-tested
 src/app.css                styles, tokens only
 tokens.css                 copy of docs/design-tokens.css (single source: the design spec)
-lib/hilbert-layout.mjs     the tested layout module, copied unchanged
-vendor/hilbert-curve.esm.js the ES build the import map points at
+lib/treemap-layout.mjs     the tested layout module, copied unchanged
+vendor/d3-hierarchy.js     the ES build the import map points at
 data/repos.json            the generated data the page fetches at runtime
 ```
 
-The page is plain ESM: an import map maps `hilbert-curve` to `./vendor/…`, so the
-same `lib/hilbert-layout.mjs` that runs under `node --test` runs in the browser
+The page is plain ESM: an import map maps `d3-hierarchy` to `./vendor/…`, so the
+same `lib/treemap-layout.mjs` that runs under `node --test` runs in the browser
 with no transform step. All geometry comes from `layoutItems(projects, { width,
 gap: 4 })`, all colour from five recency bands, and `hidden` records are dropped
 before layout.
 
 Accessibility, per the design spec: the grid is a single tab stop with a roving
-tabindex and arrow keys travelling the curve; every tile's accessible name is
+tabindex and arrow keys moving between tiles; every tile's accessible name is
 `name, language, pushed <when>, public`; the list view is the screen-reader path;
 the panel is a non-modal dialog that returns focus where it came from; hover
 tooltips are `aria-hidden` and desktop-only; `prefers-reduced-motion` removes the
 transitions and the loading shimmer.
 
-## Layout engine (`lib/hilbert-layout.mjs`)
+## Layout engine (`lib/treemap-layout.mjs`)
 
 The pure geometry: no data fetching, no DOM, no rendering. Give it an ordered
-list of items and it returns grid cells sitting on a Hilbert curve with the pixel
-geometry needed to draw them.
+list of items and it returns one rectangle per item, tiled as a squarified
+treemap with area weighted by recency.
 
 ```js
-import { layoutItems, d2xy, xy2d, orderForCount, curveCells } from './lib/hilbert-layout.mjs';
+import { layoutItems, recencyWeight, ageDaysOf } from './lib/treemap-layout.mjs';
 
-// `repos` is already sorted newest-push-first; position in the list is curve order.
-const layout = layoutItems(repos, { width: 900, gap: 4 });
+// `projects` is already sorted newest-push-first; list position is index order.
+const cells = layoutItems(projects, { width: 900, gap: 4 });
 
-layout.order;      // 2 — smallest order whose 4^n cells hold the items
-layout.side;       // 4 — cells per side
-layout.cellCount;  // 16 — cells on the curve; trailing ones stay empty
-layout.size;       // cell side in px
-
-for (const cell of layout.cells) {
-  cell.item;     // the repo you passed in, untouched
-  cell.index;    // 0-based position in the input list
-  cell.distance; // distance along the curve (same as index)
-  cell.col;      // grid column, 0 .. side-1
-  cell.row;      // grid row, 0 .. side-1
-  cell.x;        // top-left pixel corner
+for (const cell of cells) {
+  cell.item;  // the project you passed in, untouched
+  cell.index; // 0-based position in the input list — always items[index]
+  cell.x;     // top-left pixel corner
   cell.y;
-  cell.size;     // cell side in px
+  cell.w;     // width in px
+  cell.h;     // height in px
 }
 ```
 
@@ -216,51 +210,54 @@ Exports:
 
 | Function | Purpose |
 | --- | --- |
-| `layoutItems(items, { width = 1000, gap = 0 })` | Items → cells with pixel geometry (`x`, `y`, `size`) plus curve metadata |
-| `orderForCount(count)` | Smallest curve order `n` such that `4^n >= count` |
-| `d2xy(distance, order)` | Distance along the curve → `{ x, y }` grid cell |
-| `xy2d({ x, y }, order)` | Grid cell → distance along the curve |
-| `curveCells(order)` | All `4^order` cells in curve order, for drawing the faint path through empty cells |
-| `cellCount(order)` / `sideLength(order)` | `4^order` / `2^order` |
-| `MAX_ORDER` / `DEFAULT_WIDTH` | `26` (largest exactly representable cell count) / `1000` |
+| `layoutItems(items, { width = 1000, height = width, gap = 0, now })` | Items → `{ item, index, x, y, w, h }` cells, in input order |
+| `recencyWeight(ageDays)` | Area weight: `1 + 5·exp(-ageDays / 300)` |
+| `ageDaysOf(item, now)` | Whole days from `item.ageDays`, else `item.pushed_at`; `null` if neither is usable |
+| `weightOf` | Alias of `recencyWeight` |
+| `BASE_WEIGHT` / `NEWEST_WEIGHT` / `RECENCY_DECAY_DAYS` | The weight model: `1`, `6`, `300` |
+| `DEFAULT_WIDTH` / `DEFAULT_GAP` | `1000` / `0` |
 
 Notes:
 
-- `orderForCount(0)` and `orderForCount(1)` are both `0` — a single cell. Exact
-  powers of four fit tightly (`orderForCount(4) === 1`), one item past bumps the
-  order (`orderForCount(5) === 2`).
-- Items are placed at curve distances `0 .. items.length - 1`, so the first item
-  sits at the start of the curve and trailing cells are left deliberately empty
-  rather than squeezed. Drawing the curve faintly through them is a design
-  decision to make visible, not hide.
-- Out-of-range distances, coordinates and orders throw `RangeError` instead of
-  returning plausible garbage; `layoutItems` throws `RangeError` when the gap
-  leaves no room for cells.
-- Geometry is delegated to [`hilbert-curve`](https://www.npmjs.com/package/hilbert-curve)
-  2.0.5, not hand-rolled (issue #1). The comparison against `d3-hilbert` that led
-  to that choice is in [docs/hilbert-spike.md](docs/hilbert-spike.md).
+- Area is weighted, order is not: the newest project takes ≈6× the area of the
+  oldest, but cell `i` is always `items[i]`, so Prev/Next keep walking newest to
+  oldest. The layout never re-sorts.
+- `gap` is a real gutter. It is split evenly between the two tiles that meet, so
+  neighbours sit exactly `gap` apart and the canvas edge stays flush. With
+  `gap: 0` the cells tile the canvas exactly (no empty cells, no dead region).
+- Degenerate inputs are answers, not errors: an empty list returns `[]`, a
+  zero-width canvas returns zero-size cells at the origin, and one or two items
+  lay out without a NaN. A non-list, a negative size or a negative gap throws
+  instead of returning plausible garbage.
+- Geometry is delegated to [`d3-hierarchy`](https://www.npmjs.com/package/d3-hierarchy)
+  3.1.3's `treemap` + `treemapSquarify`, not hand-rolled (issue #1). It replaced
+  the earlier Hilbert-curve tiling, which needed `4^4 = 256` cells for 126
+  projects and left 49% of the canvas empty; the comparison is in
+  [docs/treemap-spike.md](docs/treemap-spike.md).
 
 ## Tests
 
 ```sh
-pnpm test         # node --test test/*.test.mjs scripts/*.test.mjs — 100 cases, no test dependencies
+pnpm test         # node --test test/*.test.mjs scripts/*.test.mjs — 94 cases, no test dependencies
 pnpm test:e2e     # Playwright, needs `pnpm build:site` first
 ```
 
-Unit coverage: Hilbert round-trips over every cell of orders 0–5, adjacency,
-coverage without revisits, order selection, cell geometry, the derived recency
-bands and date wording, the data-layer rules, the `data:check` staleness rule
-(this repo's own record is ignored, everything else must match), and the build
-gate (a private, forked or out-of-order record fails the build).
+Unit coverage: the treemap geometry (fill, overlap, order, recency weighting,
+degenerate counts), the derivations (recency bands, date wording), the data-layer
+rules, the `data:check` staleness rule (this repo's own record is ignored,
+everything else must match), the build gate (a private, forked or out-of-order
+record fails the build), the vendored dependency (import map, pin and ESM build
+agree) and the artifact allowlist.
 
 `pnpm test:e2e` checks the things a browser has to answer: every project has a
 tile in data order, tile rects match `layoutItems` for the rendered width, the
 legend counts add up, no tile is private or a fork, hover shows the tooltip,
 a click opens the drawer without moving a tile, `Esc` closes it and restores
-focus, the steppers walk the curve, the grid is one tab stop with arrow-key
+focus, the steppers walk the data order, the grid is one tab stop with arrow-key
 travel, the list view keeps the order, the phone layout has no horizontal
 scroll, a near-miss tap opens the bottom sheet, and the dark scheme paints.
-Screenshots of each state are committed in [docs/verify](docs/verify).
+The four acceptance screenshots — desktop, hover, drawer, phone — are
+committed in [docs/verify](docs/verify).
 
 ## Design
 

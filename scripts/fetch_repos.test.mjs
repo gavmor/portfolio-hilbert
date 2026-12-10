@@ -258,7 +258,7 @@ test('committed data/repos.json holds only public, non-fork repos, newest push f
     assert.ok(!Number.isNaN(Date.parse(repo.created_at)), `${repo.name} has a bad created_at`);
   }
 
-  // The ordering the Hilbert layout depends on.
+  // The ordering the treemap layout depends on.
   for (let i = 1; i < repos.length; i += 1) {
     const previous = repos[i - 1];
     const current = repos[i];
@@ -279,6 +279,7 @@ test('committed data/repos.json holds only public, non-fork repos, newest push f
 const SELF = 'portfolio-hilbert';
 
 const committedData = () => JSON.parse(readFileSync(join(ROOT, 'data', 'repos.json'), 'utf8'));
+
 const copyOf = (records) => JSON.parse(JSON.stringify(records));
 
 test("data:check is green when only this repo's own record moved", () => {

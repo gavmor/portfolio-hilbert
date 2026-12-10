@@ -37,7 +37,7 @@ test('a missing required file fails', () => {
 });
 
 test('an entry outside the allowlist fails (docs, tests, the overlay)', () => {
-  for (const extra of ['docs/data.md', 'test/derive.test.mjs', 'e2e/portfolio.spec.mjs', 'data/overlay.json', 'node_modules/hilbert-curve/index.js']) {
+  for (const extra of ['docs/data.md', 'test/derive.test.mjs', 'e2e/portfolio.spec.mjs', 'data/overlay.json', 'node_modules/d3-hierarchy/index.js']) {
     const verdict = check({ files: [...files, extra] });
     assert.equal(verdict.ok, false, `${extra} should be refused`);
   }

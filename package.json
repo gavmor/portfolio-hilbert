@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Gavin's projects on a Hilbert curve.",
+  "description": "Gavin's projects as a recency-weighted treemap.",
   "scripts": {
     "data": "node scripts/fetch_repos.mjs",
     "data:check": "node scripts/fetch_repos.mjs --check",
@@ -16,7 +16,8 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
-    "hilbert-curve": "2.0.5"
+    "d3-hierarchy": "3.1.3",
+    "playwright": "^1.65.1"
   },
   "devDependencies": {
     "@playwright/test": "1.65.1"

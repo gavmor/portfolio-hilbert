@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Projects — Gavin Morgan</title>
-<meta name="description" content="Every public repo I own, newest first, on one Hilbert curve. Colour is how long since I last pushed.">
+<title>Projects as a treemap — Gavin Morgan</title>
+<meta name="description" content="Every public repo I own as a treemap: the newer the last push, the bigger the tile. Colour says how long it has been.">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="./tokens.css">
 <link rel="stylesheet" href="./src/app.css">
 <link rel="icon" href="./favicon.ico" sizes="16x16 32x32">
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <script type="importmap">
-  { "imports": { "hilbert-curve": "./vendor/hilbert-curve.esm.js" } }
+  { "imports": { "d3-hierarchy": "./vendor/d3-hierarchy.js" } }
 </script>
 <script type="module" src="./src/app.mjs"></script>
 </head>
@@ -32,17 +32,16 @@
 </header>
 
 <main class="wrap" id="main">
-  <h1>Projects</h1>
-  <p class="dek">Every public repo I own, newest first, on one Hilbert curve. Colour is how long since I last pushed.</p>
+  <h1>Projects, newest first</h1>
+  <p class="dek">A treemap of every public repo I own. Area is weighted by recency — the newest tile is about six times the oldest — and colour tracks the same clock.</p>
 
   <div class="stage" id="stage">
-    <svg class="curve-canvas" id="svg" aria-hidden="true" focusable="false"></svg>
     <div class="shimmer" id="shimmer" aria-hidden="true"></div>
-    <ul class="curve" id="grid" role="list" aria-label="Projects on a Hilbert curve, newest first" hidden></ul>
+    <ul class="tiles" id="grid" role="list" aria-label="Projects as a treemap, newest first" hidden></ul>
   </div>
 
   <figure class="legend" id="legend" hidden>
-    <h2 class="legend-head">Last push</h2>
+    <h2 class="legend-head">Colour: last push</h2>
     <ul class="legend-items" id="legend-items"></ul>
     <figcaption class="caption" id="caption"></figcaption>
   </figure>
@@ -63,7 +62,7 @@
 
   <noscript>
     <p class="noscript">
-      This page renders your GitHub projects with JavaScript. The generated data is a plain file:
+      This page renders my GitHub projects with JavaScript. The generated data is a plain file:
       <a href="./data/repos.json">data/repos.json</a>.
       How it is built: <a href="https://github.com/gavmor/portfolio-hilbert/blob/main/docs/data.md">docs/data.md</a>.
     </p>
@@ -78,9 +77,9 @@
   </div>
   <div class="panel-body" id="panel-body"></div>
   <div class="panel-foot">
-    <button type="button" id="prev" aria-label="Previous project">&#8249; Prev</button>
+    <button type="button" id="prev" aria-label="Previous project tile">&#8249; Prev</button>
     <span class="panel-pos" id="pos"></span>
-    <button type="button" id="next" aria-label="Next project">Next &#8250;</button>
+    <button type="button" id="next" aria-label="Next project tile">Next &#8250;</button>
   </div>
 </aside>
 <div class="scrim" id="scrim" hidden></div>

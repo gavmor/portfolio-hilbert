@@ -7,7 +7,7 @@
 //   3. Drop forks                     (default; --include-forks renders them dimmed)
 //   4. Drop archived repos            (default; re-included only when the overlay lists them)
 //   5. Merge the hand-curated overlay by repo name.
-//   6. Sort by last push, newest first; ties broken by name. The curve order IS this order.
+//   6. Sort by last push, newest first; ties broken by name. The treemap order IS this order.
 //   7. Attach a plain-text README excerpt (`readme_excerpt`) for public repos only.
 //
 // Usage:
@@ -28,7 +28,9 @@ import { promisify } from 'node:util';
 import { excerptFromMarkdown, decodeReadme, countWords, MAX_WORDS } from './readme_excerpt.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+
 const OWNER = process.env.GITHUB_OWNER || 'gavmor';
+
 const LIMIT = Number(process.env.REPO_LIMIT || 1000);
 
 /**
@@ -164,7 +166,7 @@ export function selectRepos(rawRepos, { overlay = {}, includeForks = false, incl
   return sortRepos(selected);
 }
 
-/** Newest push first, ties broken by name — deterministic, and it is the curve order. */
+/** Newest push first, ties broken by name — deterministic, and it is the treemap order. */
 export function sortRepos(records) {
   return records.slice().sort((a, b) => {
     if (a.pushed_at !== b.pushed_at) return a.pushed_at < b.pushed_at ? 1 : -1;
@@ -284,6 +286,7 @@ export function validate(records) {
 // itself stays a static file load.
 
 const README_CONCURRENCY = Number(process.env.README_CONCURRENCY || 8);
+
 const README_RETRIES = Number(process.env.README_RETRIES || 2);
 
 /** Network hiccups that are worth another attempt; a real failure is not. */

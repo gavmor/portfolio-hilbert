@@ -10,7 +10,7 @@
  * This is deliberately not a bundler: the page is plain ESM plus an import map,
  * so the build copies files and vendors the one runtime dependency. What it
  * adds over `cp` is the gate — it refuses to assemble a site whose data would
- * publish a private repo, a fork or an unsorted curve.
+ * publish a private repo, a fork or an unsorted list.
  *
  * dist/
  *   index.html
@@ -18,22 +18,51 @@
  *   favicon.svg
  *   tokens.css                     <- docs/design-tokens.css (single source)
  *   src/{app.mjs,app.css,derive.mjs}
- *   lib/hilbert-layout.mjs         <- the tested layout module, unchanged
- *   vendor/hilbert-curve.esm.js    <- the ES build the import map points at
+ *   lib/treemap-layout.mjs         <- the tested layout module, unchanged
+ *   vendor/d3-hierarchy.js         <- the ES build the import map points at
  *   data/{repos.json,repos.meta.json}
  *   .nojekyll
+ *
+ * The vendored copy is not in git: it is copied out of node_modules on every
+ * build, and the VENDORED table below records the exact release it comes from
+ * (version + tarball URL) so a file in dist/ can be traced to its tarball.
  */
 
 import { cp, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { orderForCount } from '../lib/hilbert-layout.mjs';
 import { validateSiteData } from './validate-data.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
+
 const dist = join(root, 'dist');
+
 const rel = (path) => path.slice(root.length).replaceAll('\\', '/');
+
+/**
+ * The runtime dependencies the page imports by bare specifier.
+ *
+ * The page's import map points each specifier at `vendor/<name>`, and this
+ * table is what that file is: the package's ESM build, copied byte for byte out
+ * of node_modules — never the UMD/CJS one, which the browser's import map
+ * cannot use. `version` is checked against the installed package on every
+ * build, so an unreviewed upgrade cannot reach the artifact silently.
+ *
+ * Provenance, for the vendored copies:
+ *   d3-hierarchy 3.1.3
+ *     https://registry.npmjs.org/d3-hierarchy/-/d3-hierarchy-3.1.3.tgz
+ *     ESM bundle: node_modules/d3-hierarchy/dist/d3-hierarchy.mjs
+ */
+export const VENDORED = [
+  {
+    specifier: 'd3-hierarchy',
+    version: '3.1.3',
+    from: 'node_modules/d3-hierarchy/dist/d3-hierarchy.mjs',
+    to: 'vendor/d3-hierarchy.js',
+    source: 'https://registry.npmjs.org/d3-hierarchy/-/d3-hierarchy-3.1.3.tgz',
+  },
+];
 
 /** Copy a file or directory into dist, creating parents. */
 async function copy(from, to = from) {
@@ -45,6 +74,23 @@ async function copy(from, to = from) {
 async function sizeOf(path) {
   const info = await stat(path);
   return info.size;
+}
+
+/**
+ * Copy each vendored dependency into dist/, refusing a version that drifted
+ * from the one this table records.
+ */
+async function vendorDependencies() {
+  for (const dependency of VENDORED) {
+    const manifestPath = join(root, 'node_modules', dependency.specifier, 'package.json');
+    const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+    if (manifest.version !== dependency.version) {
+      throw new Error(
+        `build: node_modules/${dependency.specifier} is ${manifest.version}, but vendor/ records ${dependency.version} (${dependency.source}) — reinstall the pinned version or update VENDORED deliberately`,
+      );
+    }
+    await copy(dependency.from, dependency.to);
+  }
 }
 
 async function main() {
@@ -69,16 +115,22 @@ async function main() {
   await rm(dist, { recursive: true, force: true });
   await mkdir(dist, { recursive: true });
 
-  // 3. Copy the page, styles, modules, data and the vendored dependency.
+  // 3. Copy the page, styles, modules, data and the vendored dependencies.
   await copy('index.html');
   await copy('favicon.ico');
   await copy('favicon.svg');
   await copy('src');
-  await copy('lib/hilbert-layout.mjs');
+  await copy('lib/treemap-layout.mjs');
   await copy('data/repos.json');
   if (meta) await copy('data/repos.meta.json');
   await copy('docs/design-tokens.css', 'tokens.css');
-  await copy('node_modules/hilbert-curve/dist/hilbert-curve.esm.js', 'vendor/hilbert-curve.esm.js');
+  try {
+    await vendorDependencies();
+  } catch (error) {
+    console.error(error.message);
+    process.exitCode = 1;
+    return;
+  }
   await writeFile(join(dist, '.nojekyll'), '');
 
   // 4. Report what was assembled.
@@ -90,8 +142,8 @@ async function main() {
     'src/app.mjs',
     'src/app.css',
     'src/derive.mjs',
-    'lib/hilbert-layout.mjs',
-    'vendor/hilbert-curve.esm.js',
+    'lib/treemap-layout.mjs',
+    ...VENDORED.map((dependency) => dependency.to),
     'data/repos.json',
   ];
   let total = 0;
@@ -101,9 +153,9 @@ async function main() {
   const forkCount = records.filter((record) => record.fork).length;
 
   console.log(`build: ${verdict.count} projects → dist/ (${(total / 1024).toFixed(0)} KB of source assets)`);
-  console.log(`build: private repos in the build: ${privateCount} · forks: ${forkCount} · curve order ${orderForCount(verdict.count)}`);
+  console.log(`build: private repos in the build: ${privateCount} · forks: ${forkCount}`);
   console.log('build: served by `pnpm serve`; deploy dist/ to GitHub Pages.');
   for (const file of files) console.log(`  ${rel(join(dist, file))}`);
 }
 
-await main();
+if (process.argv[1] === fileURLToPath(import.meta.url)) await main();

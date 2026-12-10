@@ -106,8 +106,8 @@ export function formatSize(kilobytes) {
 /**
  * Turn committed records into the renderer's view model: drop `hidden`
  * records (the renderer owns that decision — docs/design.md §17.7) and derive
- * `ageDays` / `band`. Order is preserved exactly as committed; the curve order
- * *is* the data order, so this never sorts.
+ * `ageDays` / `band`. Order is preserved exactly as committed; the treemap's
+ * leaf order *is* the data order, so this never sorts.
  *
  * @param {readonly object[]} records Records from data/repos.json.
  * @param {number} [now=Date.now()] Reference instant in epoch milliseconds.
