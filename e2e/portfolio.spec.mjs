@@ -160,6 +160,26 @@ test.describe('the treemap renders the data', () => {
     }
   });
 
+  test('the page declares a favicon and /favicon.ico is served', async ({ page, request }) => {
+    await page.goto('/');
+
+    const icons = await page
+      .locator('link[rel="icon"]')
+      .evaluateAll((links) => links.map((link) => new URL(link.getAttribute('href'), location.href).pathname));
+    expect(icons).toContain('/favicon.ico');
+
+    // Chromium asks for /favicon.ico on its own; the built site must answer it.
+    const response = await request.get('/favicon.ico');
+    expect(response.status()).toBe(200);
+    expect(response.headers()['content-type']).toBe('image/x-icon');
+    expect((await response.body()).length).toBeGreaterThan(0);
+
+    for (const path of icons) {
+      const icon = await request.get(path);
+      expect(icon.status(), path).toBe(200);
+    }
+  });
+
   test('the data gate still refuses private repos and forks', async ({ page }) => {
     // The committed data file the page is built from, before any rendering.
     expect(records.filter((record) => record.fork === true)).toEqual([]);

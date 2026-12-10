@@ -1,0 +1,96 @@
+{
+  "confidence": "conflict",
+  "entities": [
+    {
+      "name": "portfolio-hilbert",
+      "resolution": "ours_only",
+      "type": "heading"
+    },
+    {
+      "name": "Run it",
+      "resolution": "unchanged",
+      "type": "heading"
+    },
+    {
+      "name": "Commands",
+      "resolution": "ours_only",
+      "type": "heading"
+    },
+    {
+      "name": "Deploying",
+      "resolution": "theirs_only",
+      "type": "heading"
+    },
+    {
+      "name": "Why the data is not fetched in CI",
+      "resolution": "unchanged",
+      "type": "heading"
+    },
+    {
+      "name": "What `pnpm artifact:check` refuses",
+      "resolution": "theirs_only",
+      "type": "heading"
+    },
+    {
+      "name": "One-time setup, already done",
+      "resolution": "unchanged",
+      "type": "heading"
+    },
+    {
+      "name": "Data: what is excluded, by default",
+      "resolution": "theirs_only",
+      "type": "heading"
+    },
+    {
+      "name": "How the page works",
+      "resolution": "statement_merged",
+      "type": "heading"
+    },
+    {
+      "name": "Layout engine (`lib/hilbert-layout.mjs`)",
+      "resolution": "deleted",
+      "type": "heading"
+    },
+    {
+      "name": "Tests",
+      "resolution": "conflict_statement_scoped",
+      "type": "heading"
+    },
+    {
+      "name": "Design",
+      "resolution": "unchanged",
+      "type": "heading"
+    },
+    {
+      "name": "Deviations from the issue and the design spec",
+      "resolution": "theirs_only",
+      "type": "heading"
+    },
+    {
+      "name": "Layout engine (`lib/treemap-layout.mjs`)",
+      "resolution": "added_ours",
+      "type": "heading"
+    },
+    {
+      "name": "This page is one of its own tiles",
+      "resolution": "added_theirs",
+      "type": "heading"
+    }
+  ],
+  "file": "README.md",
+  "stats": {
+    "entities_added_ours": 1,
+    "entities_added_theirs": 1,
+    "entities_both_changed_merged": 1,
+    "entities_conflicted": 1,
+    "entities_deleted": 1,
+    "entities_ours_only": 2,
+    "entities_theirs_only": 4,
+    "entities_unchanged": 4,
+    "references_rewritten": 0,
+    "resolved_via_diffy": 0,
+    "resolved_via_inner_merge": 1,
+    "semantic_warnings": 0,
+    "used_fallback": false
+  }
+}

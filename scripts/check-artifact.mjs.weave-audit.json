@@ -1,0 +1,61 @@
+{
+  "confidence": "high",
+  "entities": [
+    {
+      "name": "REQUIRED",
+      "resolution": "diffy_merged",
+      "type": "variable"
+    },
+    {
+      "name": "ALLOWED_TOP_LEVEL",
+      "resolution": "theirs_only",
+      "type": "variable"
+    },
+    {
+      "name": "FORBIDDEN",
+      "resolution": "unchanged",
+      "type": "variable"
+    },
+    {
+      "name": "TEXT_EXTENSIONS",
+      "resolution": "unchanged",
+      "type": "variable"
+    },
+    {
+      "name": "SECRET_PATTERNS",
+      "resolution": "unchanged",
+      "type": "variable"
+    },
+    {
+      "name": "checkArtifact",
+      "resolution": "unchanged",
+      "type": "function"
+    },
+    {
+      "name": "walk",
+      "resolution": "unchanged",
+      "type": "function"
+    },
+    {
+      "name": "main",
+      "resolution": "unchanged",
+      "type": "function"
+    }
+  ],
+  "file": "scripts/check-artifact.mjs",
+  "stats": {
+    "entities_added_ours": 0,
+    "entities_added_theirs": 0,
+    "entities_both_changed_merged": 1,
+    "entities_conflicted": 0,
+    "entities_deleted": 0,
+    "entities_ours_only": 0,
+    "entities_theirs_only": 1,
+    "entities_unchanged": 6,
+    "references_rewritten": 0,
+    "resolved_via_diffy": 1,
+    "resolved_via_inner_merge": 0,
+    "semantic_warnings": 0,
+    "used_fallback": false
+  }
+}

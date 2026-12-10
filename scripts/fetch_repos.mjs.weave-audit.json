@@ -1,0 +1,151 @@
+{
+  "confidence": "very_high",
+  "entities": [
+    {
+      "name": "ROOT",
+      "resolution": "unchanged",
+      "type": "variable"
+    },
+    {
+      "name": "OWNER",
+      "resolution": "unchanged",
+      "type": "variable"
+    },
+    {
+      "name": "LIMIT",
+      "resolution": "unchanged",
+      "type": "variable"
+    },
+    {
+      "name": "GH_FIELDS",
+      "resolution": "unchanged",
+      "type": "variable"
+    },
+    {
+      "name": "fetchRepos",
+      "resolution": "unchanged",
+      "type": "function"
+    },
+    {
+      "name": "trimOrNull",
+      "resolution": "unchanged",
+      "type": "function"
+    },
+    {
+      "name": "normalizeRepo",
+      "resolution": "unchanged",
+      "type": "function"
+    },
+    {
+      "name": "applyOverlay",
+      "resolution": "unchanged",
+      "type": "function"
+    },
+    {
+      "name": "selectRepos",
+      "resolution": "unchanged",
+      "type": "function"
+    },
+    {
+      "name": "sortRepos",
+      "resolution": "ours_only",
+      "type": "function"
+    },
+    {
+      "name": "validate",
+      "resolution": "unchanged",
+      "type": "function"
+    },
+    {
+      "name": "README_CONCURRENCY",
+      "resolution": "unchanged",
+      "type": "variable"
+    },
+    {
+      "name": "README_RETRIES",
+      "resolution": "unchanged",
+      "type": "variable"
+    },
+    {
+      "name": "TRANSIENT",
+      "resolution": "unchanged",
+      "type": "variable"
+    },
+    {
+      "name": "execFileAsync",
+      "resolution": "unchanged",
+      "type": "variable"
+    },
+    {
+      "name": "fetchReadmeText",
+      "resolution": "unchanged",
+      "type": "function"
+    },
+    {
+      "name": "fetchReadmes",
+      "resolution": "unchanged",
+      "type": "function"
+    },
+    {
+      "name": "withReadmes",
+      "resolution": "unchanged",
+      "type": "function"
+    },
+    {
+      "name": "readJsonIfExists",
+      "resolution": "unchanged",
+      "type": "function"
+    },
+    {
+      "name": "serialize",
+      "resolution": "unchanged",
+      "type": "function"
+    },
+    {
+      "name": "main",
+      "resolution": "theirs_only",
+      "type": "function"
+    },
+    {
+      "name": "SELF_REPO",
+      "resolution": "added_theirs",
+      "type": "variable"
+    },
+    {
+      "name": "isSelfRecord",
+      "resolution": "added_theirs",
+      "type": "function"
+    },
+    {
+      "name": "comparableRecords",
+      "resolution": "added_theirs",
+      "type": "function"
+    },
+    {
+      "name": "changedFields",
+      "resolution": "added_theirs",
+      "type": "function"
+    },
+    {
+      "name": "dataDrift",
+      "resolution": "added_theirs",
+      "type": "function"
+    }
+  ],
+  "file": "scripts/fetch_repos.mjs",
+  "stats": {
+    "entities_added_ours": 0,
+    "entities_added_theirs": 5,
+    "entities_both_changed_merged": 0,
+    "entities_conflicted": 0,
+    "entities_deleted": 0,
+    "entities_ours_only": 1,
+    "entities_theirs_only": 1,
+    "entities_unchanged": 19,
+    "references_rewritten": 0,
+    "resolved_via_diffy": 0,
+    "resolved_via_inner_merge": 0,
+    "semantic_warnings": 0,
+    "used_fallback": false
+  }
+}

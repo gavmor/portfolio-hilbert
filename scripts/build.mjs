@@ -14,6 +14,8 @@
  *
  * dist/
  *   index.html
+ *   favicon.ico
+ *   favicon.svg
  *   tokens.css                     <- docs/design-tokens.css (single source)
  *   src/{app.mjs,app.css,derive.mjs}
  *   lib/treemap-layout.mjs         <- the tested layout module, unchanged
@@ -115,6 +117,8 @@ async function main() {
 
   // 3. Copy the page, styles, modules, data and the vendored dependencies.
   await copy('index.html');
+  await copy('favicon.ico');
+  await copy('favicon.svg');
   await copy('src');
   await copy('lib/treemap-layout.mjs');
   await copy('data/repos.json');
@@ -132,6 +136,8 @@ async function main() {
   // 4. Report what was assembled.
   const files = [
     'index.html',
+    'favicon.ico',
+    'favicon.svg',
     'tokens.css',
     'src/app.mjs',
     'src/app.css',

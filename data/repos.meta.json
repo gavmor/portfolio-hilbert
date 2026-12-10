@@ -1,6 +1,6 @@
 {
   "source": "gh repo list gavmor",
-  "generated_at": "2026-12-10T19:58:03.658Z",
+  "generated_at": "2026-12-10T20:24:26.424Z",
   "ordering": "pushed_at descending, ties by name ascending",
   "filters": {
     "private": "excluded (shown only when the overlay sets showPrivate: true)",

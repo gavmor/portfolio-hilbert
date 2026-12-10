@@ -88,3 +88,11 @@ test('an empty data set fails (the page would have nothing to draw)', () => {
   const verdict = check({ records: [] });
   assert.equal(verdict.ok, false);
 });
+
+test('a missing favicon fails', () => {
+  for (const icon of ['favicon.ico', 'favicon.svg']) {
+    const verdict = check({ files: files.filter((file) => file !== icon) });
+    assert.equal(verdict.ok, false, `${icon} should be required`);
+    assert.match(verdict.problems.join('\n'), /missing from the artifact: favicon\.(ico|svg)/);
+  }
+});

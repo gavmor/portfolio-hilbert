@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16" role="img" aria-label="portfolio-hilbert">
+  <!-- The mark: a three-tile squarified treemap on ink, in the page's three
+       freshest band colours. The largest tile is the newest project; the 1px
+       gutters are the same `gap` the page lays out with. -->
+  <rect width="16" height="16" rx="3" fill="#1b201d"/>
+  <rect x="2" y="2" width="7" height="12" rx="0.75" fill="#14523a"/>
+  <rect x="10" y="2" width="4" height="5.5" rx="0.75" fill="#2c6d50"/>
+  <rect x="10" y="8.5" width="4" height="5.5" rx="0.75" fill="#4b8a6a"/>
+</svg>

@@ -1,0 +1,151 @@
+{
+  "confidence": "very_high",
+  "entities": [
+    {
+      "name": "ROOT",
+      "resolution": "unchanged",
+      "type": "variable"
+    },
+    {
+      "name": "raw",
+      "resolution": "unchanged",
+      "type": "function"
+    },
+    {
+      "name": "normalizeRepo maps GitHub fields to the portfolio record shape",
+      "resolution": "unchanged",
+      "type": "test"
+    },
+    {
+      "name": "normalizeRepo tolerates a repo with no description, language or topics",
+      "resolution": "unchanged",
+      "type": "test"
+    },
+    {
+      "name": "private repos are excluded by default",
+      "resolution": "unchanged",
+      "type": "test"
+    },
+    {
+      "name": "a private repo without showPrivate never reaches the output",
+      "resolution": "unchanged",
+      "type": "test"
+    },
+    {
+      "name": "showPrivate emits the overlay blurb, never the API description",
+      "resolution": "unchanged",
+      "type": "test"
+    },
+    {
+      "name": "a private repo never carries a README excerpt, even when its README is readable",
+      "resolution": "unchanged",
+      "type": "test"
+    },
+    {
+      "name": "validate refuses a private record that somehow carries README text",
+      "resolution": "unchanged",
+      "type": "test"
+    },
+    {
+      "name": "withReadmes attaches excerpts to public repos and null where there is no README",
+      "resolution": "unchanged",
+      "type": "test"
+    },
+    {
+      "name": "validate refuses an excerpt over the word cap",
+      "resolution": "unchanged",
+      "type": "test"
+    },
+    {
+      "name": "forks are excluded by default and flagged when included",
+      "resolution": "unchanged",
+      "type": "test"
+    },
+    {
+      "name": "archived repos need an overlay entry",
+      "resolution": "unchanged",
+      "type": "test"
+    },
+    {
+      "name": "overlay curation adds screenshots, live URL, featured and hidden",
+      "resolution": "unchanged",
+      "type": "test"
+    },
+    {
+      "name": "output is ordered by pushed_at descending, ties by name ascending",
+      "resolution": "unchanged",
+      "type": "test"
+    },
+    {
+      "name": "sortRepos is stable and does not depend on input order",
+      "resolution": "unchanged",
+      "type": "test"
+    },
+    {
+      "name": "validate rejects duplicate names and misordered output",
+      "resolution": "unchanged",
+      "type": "test"
+    },
+    {
+      "name": "committed data/repos.json holds only public, non-fork repos, newest push first",
+      "resolution": "ours_only",
+      "type": "test"
+    },
+    {
+      "name": "SELF",
+      "resolution": "added_theirs",
+      "type": "variable"
+    },
+    {
+      "name": "committedData",
+      "resolution": "added_theirs",
+      "type": "function"
+    },
+    {
+      "name": "copyOf",
+      "resolution": "added_theirs",
+      "type": "function"
+    },
+    {
+      "name": "data:check is green when only this repoown record moved",
+      "resolution": "added_theirs",
+      "type": "test"
+    },
+    {
+      "name": "data:check still fails on real drift in another repo",
+      "resolution": "added_theirs",
+      "type": "test"
+    },
+    {
+      "name": "data:check fails when a repo leaves or joins the emitted set",
+      "resolution": "added_theirs",
+      "type": "test"
+    },
+    {
+      "name": "data:check treats a pure re-sort as drift: the array order IS the curve order",
+      "resolution": "added_theirs",
+      "type": "test"
+    },
+    {
+      "name": "data:check notices when the pageown repo appears or disappears",
+      "resolution": "added_theirs",
+      "type": "test"
+    }
+  ],
+  "file": "scripts/fetch_repos.test.mjs",
+  "stats": {
+    "entities_added_ours": 0,
+    "entities_added_theirs": 8,
+    "entities_both_changed_merged": 0,
+    "entities_conflicted": 0,
+    "entities_deleted": 0,
+    "entities_ours_only": 1,
+    "entities_theirs_only": 0,
+    "entities_unchanged": 17,
+    "references_rewritten": 0,
+    "resolved_via_diffy": 0,
+    "resolved_via_inner_merge": 0,
+    "semantic_warnings": 0,
+    "used_fallback": false
+  }
+}

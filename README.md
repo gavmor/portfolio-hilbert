@@ -61,7 +61,7 @@ and by hand (`workflow_dispatch`):
 
 | Job | What it does |
 | --- | --- |
-| **Unit tests and site build** | `pnpm install --frozen-lockfile`, `pnpm test` (66 cases), `pnpm build:site`, `pnpm artifact:check`, then uploads `dist/` as the Pages artifact |
+| **Unit tests and site build** | `pnpm install --frozen-lockfile`, `pnpm test` (94 cases), `pnpm build:site`, `pnpm artifact:check`, then uploads `dist/` as the Pages artifact |
 | **Browser verification** | Playwright on desktop 1280px and iPhone 13 against `dist/` served the way Pages serves it; the report is kept when it fails |
 | **Publish to GitHub Pages** | `actions/deploy-pages`, `main` only, after both jobs are green |
 
@@ -97,8 +97,8 @@ truth the deploy is checked against.
 `scripts/check-artifact.mjs` guards the bytes that go public, one step after the
 build gate in `scripts/validate-data.mjs`. It fails when `dist/`:
 
-- is missing a file the page needs (page, tokens, modules, vendored dependency,
-  data, `.nojekyll`);
+- is missing a file the page needs (page, favicon, tokens, modules, vendored
+  dependency, data, `.nojekyll`);
 - holds anything outside the fixed allowlist — `docs/`, `test/`, `e2e/`,
   `data/overlay.json`, `node_modules/`, `.git/`, env files, keys, source maps,
   any dotfile other than `.nojekyll`;
@@ -109,7 +109,7 @@ build gate in `scripts/validate-data.mjs`. It fails when `dist/`:
 - contains something shaped like a credential (`ghp_…`, `github_pat_…`, an AWS
   key id, a PEM private key).
 
-Ten cases in `test/check-artifact.test.mjs` cover it.
+Eleven cases in `test/check-artifact.test.mjs` cover it.
 
 ### One-time setup, already done
 
@@ -136,12 +136,23 @@ The page never sees a hand-written repo list. `scripts/fetch_repos.mjs` reads
 | **Forks** | **excluded** | `--include-forks` (tiles would render dimmed) |
 | **Archived repos** | included only when `data/overlay.json` lists them | an overlay entry |
 
-Today that yields 125 public, non-fork, non-archived repos out of 298 fetched.
+Today that yields 126 public, non-fork, non-archived repos out of 298 fetched.
 `data/repos.meta.json` records the counts each run skipped, and the build gate
 (`scripts/validate-data.mjs`, run by `pnpm build:site`) fails the build if a
 private or forked record ever reaches `dist/`. `data/overlay.json` is the only
 hand-edited data: screenshots, better blurbs, `featured`, `hidden`, live URLs.
 Full contract: [docs/data.md](docs/data.md).
+
+### This page is one of its own tiles
+
+`gavmor/portfolio-hilbert` is public, so the rule above selects it: the page
+draws itself as a tile. Its `pushed_at`, `size` and README excerpt change with
+every push to this repository, so `pnpm data:check` compares the committed file
+with a fresh fetch **except for that one record**. A push therefore cannot turn
+the check red, while any real drift — another repo's metadata, a repo joining
+or leaving the set, a re-ordering of the grid — still fails it. `pnpm data`
+still writes the self record's current values: the exception is in the check,
+not in the data.
 
 ## How the page works
 
@@ -150,6 +161,7 @@ vendors the one runtime dependency:
 
 ```
 index.html                 the page: header, tile stage, legend, list, panel
+favicon.ico, favicon.svg   the site icon (a 2×2 treemap on ink)
 src/app.mjs                loads data/repos.json, lays out the tiles, runs the interactions
 src/derive.mjs             recency bands, relative dates, sizes — pure, unit-tested
 src/app.css                styles, tokens only
@@ -212,27 +224,30 @@ Notes:
   oldest. The layout never re-sorts.
 - `gap` is a real gutter. It is split evenly between the two tiles that meet, so
   neighbours sit exactly `gap` apart and the canvas edge stays flush. With
-  `gap: 0` the cells tile the canvas exactly (no curve cells, no dead region).
+  `gap: 0` the cells tile the canvas exactly (no empty cells, no dead region).
 - Degenerate inputs are answers, not errors: an empty list returns `[]`, a
   zero-width canvas returns zero-size cells at the origin, and one or two items
   lay out without a NaN. A non-list, a negative size or a negative gap throws
   instead of returning plausible garbage.
 - Geometry is delegated to [`d3-hierarchy`](https://www.npmjs.com/package/d3-hierarchy)
   3.1.3's `treemap` + `treemapSquarify`, not hand-rolled (issue #1). It replaced
-  the Hilbert curve, which needed `4^4 = 256` cells for 126 projects and left 49%
-  of the canvas empty; the comparison is in
+  the earlier Hilbert-curve tiling, which needed `4^4 = 256` cells for 126
+  projects and left 49% of the canvas empty; the comparison is in
   [docs/treemap-spike.md](docs/treemap-spike.md).
 
 ## Tests
 
 ```sh
-pnpm test         # node --test test/ scripts/ — no test dependencies
+pnpm test         # node --test test/*.test.mjs scripts/*.test.mjs — 94 cases, no test dependencies
 pnpm test:e2e     # Playwright, needs `pnpm build:site` first
 ```
 
-Unit coverage: the derivations (recency bands, date wording), the data-layer
-rules, the build gate (a private, forked or out-of-order record fails the build)
-and the artifact allowlist.
+Unit coverage: the treemap geometry (fill, overlap, order, recency weighting,
+degenerate counts), the derivations (recency bands, date wording), the data-layer
+rules, the `data:check` staleness rule (this repo's own record is ignored,
+everything else must match), the build gate (a private, forked or out-of-order
+record fails the build), the vendored dependency (import map, pin and ESM build
+agree) and the artifact allowlist.
 
 `pnpm test:e2e` checks the things a browser has to answer: every project has a
 tile in data order, tile rects match `layoutItems` for the rendered width, the
@@ -263,9 +278,12 @@ repo, the choice is recorded here:
 2. **Header nav is `blog · projects · github`, not `blog · projects · résumé`.**
    `https://gavmor.com/resume` and `/projects` return 404, so the spec's third
    link had no honest target; the GitHub profile replaces it.
-3. **No README section in the panel yet.** The spec gates it on a
-   `readme_excerpt` field that the data layer does not emit yet (follow-up card
-   `t_5ca4cbcb`); the section simply does not render until the field exists.
+3. **The panel's README section is generated; a repo with no usable README has
+   none.** `readme_excerpt` is built from each public repo's README (at most 3
+   paragraphs / 90 words of plain prose) and the panel renders it above the
+   repo link. 107 of the 126 records carry one; the other 19 have no README, an
+   empty one, or nothing but a fenced CLI dump, so the section legitimately does
+   not render for those.
 4. **No screenshot gallery yet.** `data/overlay.json` carries no screenshots, and
    the spec says to omit the section when the array is empty.
 5. **Nearest-centre tap resolution applies to coarse pointers only.** The spec's
@@ -273,7 +291,7 @@ repo, the choice is recorded here:
    mouse click in an empty cell is left inert rather than opening a random
    project.
 6. **In list view the legend swatches are hidden** (the rows carry their own
-   swatches) while the "125 projects · data as of" caption stays.
+   swatches) while the "126 projects · data as of" caption stays.
 7. **The two palest bands sit below 3:1 against the page** (2.67 and 1.88:1).
    That is the design spec's documented, mitigated deviation (§5, §17.13), not
    something this implementation introduced.

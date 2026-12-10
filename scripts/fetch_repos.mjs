@@ -13,6 +13,7 @@
 // Usage:
 //   node scripts/fetch_repos.mjs                  # write data/repos.json + data/repos.meta.json
 //   node scripts/fetch_repos.mjs --check          # exit 1 if the committed data file is stale
+//                                                 # (this repo's own record is not compared: it moves on every push)
 //   node scripts/fetch_repos.mjs --include-forks  # include forks (flagged fork: true)
 //   node scripts/fetch_repos.mjs --include-archived
 //
@@ -27,8 +28,18 @@ import { promisify } from 'node:util';
 import { excerptFromMarkdown, decodeReadme, countWords, MAX_WORDS } from './readme_excerpt.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+
 const OWNER = process.env.GITHUB_OWNER || 'gavmor';
+
 const LIMIT = Number(process.env.REPO_LIMIT || 1000);
+
+/**
+ * This repository: the page is a tile on its own curve, because the rule is
+ * "every public repo I own". Its `pushed_at`, `size` and README excerpt move
+ * with every push, which is why `--check` treats it as the one record that
+ * cannot be compared (see dataDrift()).
+ */
+export const SELF_REPO = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).name;
 
 const GH_FIELDS = [
   'name',
@@ -164,6 +175,73 @@ export function sortRepos(records) {
   });
 }
 
+// ------------------------------------------------------------------ staleness
+
+/** True for the record of this repository itself. */
+export function isSelfRecord(record) {
+  if (!record || typeof record !== 'object') return false;
+  if (record.name === SELF_REPO) return true;
+  return record.html_url === `https://github.com/${OWNER}/${SELF_REPO}`;
+}
+
+/** @returns {object[]} the records a fresh generation and the committed file can be compared on */
+export function comparableRecords(records) {
+  return (Array.isArray(records) ? records : []).filter((record) => !isSelfRecord(record));
+}
+
+/** Field names whose values differ between two records, sorted. */
+function changedFields(before, after) {
+  const fields = new Set([...Object.keys(before), ...Object.keys(after)]);
+  return [...fields].filter((field) => serialize(before[field]) !== serialize(after[field])).sort();
+}
+
+/**
+ * Compare the committed data file with a freshly generated one.
+ *
+ * The page's own record is dropped from both sides before comparing: its
+ * `pushed_at`, `size` and README excerpt change with every push to this
+ * repository, so a check that included it could never be green after a push.
+ * Everything else — fields, values and the array order, which IS the curve
+ * order — must match exactly.
+ *
+ * @param {object[]} current  parsed data/repos.json as committed
+ * @param {object[]} fresh    records a fetch just produced
+ * @returns {string[]} human-readable differences; empty when the data matches
+ */
+export function dataDrift(current, fresh) {
+  const problems = [];
+  const committed = Array.isArray(current) ? current : [];
+  const generated = Array.isArray(fresh) ? fresh : [];
+
+  // Presence is the one thing the exception cannot excuse: if it appeared or
+  // disappeared in the emitted set, the committed file is stale about that.
+  if (committed.some(isSelfRecord) !== generated.some(isSelfRecord)) {
+    problems.push(`${SELF_REPO}: presence differs between the committed file and a fresh fetch`);
+  }
+
+  const before = comparableRecords(committed);
+  const after = comparableRecords(generated);
+  if (serialize(before) === serialize(after)) return problems;
+
+  const afterByName = new Map(after.map((record) => [record.name, record]));
+  for (const record of before) {
+    const now = afterByName.get(record.name);
+    if (!now) problems.push(`${record.name}: no longer in the emitted set`);
+    else {
+      const fields = changedFields(record, now);
+      if (fields.length > 0) problems.push(`${record.name}: ${fields.join(', ')} changed`);
+    }
+  }
+  const beforeNames = new Set(before.map((record) => record.name));
+  for (const name of afterByName.keys()) {
+    if (!beforeNames.has(name)) problems.push(`${name}: new repo in the emitted set`);
+  }
+
+  // Order is data: the curve order is the array order, so a pure re-sort is drift.
+  if (problems.length === 0) problems.push('the curve order changed');
+  return problems;
+}
+
 /** Fail loudly rather than emit a data file that breaks the issue's guarantees. */
 export function validate(records) {
   const names = new Set();
@@ -208,6 +286,7 @@ export function validate(records) {
 // itself stays a static file load.
 
 const README_CONCURRENCY = Number(process.env.README_CONCURRENCY || 8);
+
 const README_RETRIES = Number(process.env.README_RETRIES || 2);
 
 /** Network hiccups that are worth another attempt; a real failure is not. */
@@ -333,12 +412,29 @@ async function main(argv) {
   });
 
   if (check) {
-    const current = existsSync(reposPath) ? readFileSync(reposPath, 'utf8') : '';
-    if (current !== reposJson) {
-      console.error('data/repos.json is stale — run `node scripts/fetch_repos.mjs`');
+    if (!existsSync(reposPath)) {
+      console.error('data/repos.json is missing — run `pnpm data`');
       process.exit(1);
     }
-    console.log(`data/repos.json is up to date (${repos.length} repos, ${counts.readme_excerpts} README excerpts)`);
+    let current;
+    try {
+      current = JSON.parse(readFileSync(reposPath, 'utf8'));
+    } catch (error) {
+      console.error(`data/repos.json is not valid JSON (${error.message}) — run \`pnpm data\``);
+      process.exit(1);
+    }
+    // The self record is excluded on both sides: it moves with every push.
+    const problems = dataDrift(current, repos);
+    if (problems.length > 0) {
+      console.error(`data/repos.json is stale — ${problems.length} difference(s) from a fresh fetch, run \`pnpm data\`:`);
+      for (const problem of problems.slice(0, 10)) console.error(`  ✗ ${problem}`);
+      if (problems.length > 10) console.error(`  … and ${problems.length - 10} more`);
+      process.exit(1);
+    }
+    console.log(
+      `data/repos.json is up to date (${repos.length} repos, ${counts.readme_excerpts} README excerpts; ` +
+        `${SELF_REPO}'s own record is not compared — it changes with every push)`,
+    );
     return;
   }
 
