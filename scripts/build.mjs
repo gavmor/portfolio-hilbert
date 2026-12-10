@@ -16,7 +16,7 @@
  *   index.html
  *   tokens.css                     <- docs/design-tokens.css (single source)
  *   src/{app.mjs,app.css,derive.mjs}
- *   lib/hilbert-layout.mjs         <- the tested layout module, unchanged
+ *   lib/treemap-layout.mjs         <- the tested layout module, unchanged
  *   vendor/d3-hierarchy.js         <- the ES build the import map points at
  *   data/{repos.json,repos.meta.json}
  *   .nojekyll
@@ -30,7 +30,6 @@ import { cp, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { orderForCount } from '../lib/hilbert-layout.mjs';
 import { validateSiteData } from './validate-data.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -50,9 +49,6 @@ const rel = (path) => path.slice(root.length).replaceAll('\\', '/');
  *   d3-hierarchy 3.1.3
  *     https://registry.npmjs.org/d3-hierarchy/-/d3-hierarchy-3.1.3.tgz
  *     ESM bundle: node_modules/d3-hierarchy/dist/d3-hierarchy.mjs
- *   hilbert-curve 2.0.5  (transitory: lib/hilbert-layout.mjs still imports it)
- *     https://registry.npmjs.org/hilbert-curve/-/hilbert-curve-2.0.5.tgz
- *     ESM bundle: node_modules/hilbert-curve/dist/hilbert-curve.esm.js
  */
 const VENDORED = [
   {
@@ -61,13 +57,6 @@ const VENDORED = [
     from: 'node_modules/d3-hierarchy/dist/d3-hierarchy.mjs',
     to: 'vendor/d3-hierarchy.js',
     source: 'https://registry.npmjs.org/d3-hierarchy/-/d3-hierarchy-3.1.3.tgz',
-  },
-  {
-    specifier: 'hilbert-curve',
-    version: '2.0.5',
-    from: 'node_modules/hilbert-curve/dist/hilbert-curve.esm.js',
-    to: 'vendor/hilbert-curve.esm.js',
-    source: 'https://registry.npmjs.org/hilbert-curve/-/hilbert-curve-2.0.5.tgz',
   },
 ];
 
@@ -125,7 +114,7 @@ async function main() {
   // 3. Copy the page, styles, modules, data and the vendored dependencies.
   await copy('index.html');
   await copy('src');
-  await copy('lib/hilbert-layout.mjs');
+  await copy('lib/treemap-layout.mjs');
   await copy('data/repos.json');
   if (meta) await copy('data/repos.meta.json');
   await copy('docs/design-tokens.css', 'tokens.css');
@@ -145,7 +134,7 @@ async function main() {
     'src/app.mjs',
     'src/app.css',
     'src/derive.mjs',
-    'lib/hilbert-layout.mjs',
+    'lib/treemap-layout.mjs',
     ...VENDORED.map((dependency) => dependency.to),
     'data/repos.json',
   ];
@@ -156,7 +145,7 @@ async function main() {
   const forkCount = records.filter((record) => record.fork).length;
 
   console.log(`build: ${verdict.count} projects → dist/ (${(total / 1024).toFixed(0)} KB of source assets)`);
-  console.log(`build: private repos in the build: ${privateCount} · forks: ${forkCount} · curve order ${orderForCount(verdict.count)}`);
+  console.log(`build: private repos in the build: ${privateCount} · forks: ${forkCount}`);
   console.log('build: served by `pnpm serve`; deploy dist/ to GitHub Pages.');
   for (const file of files) console.log(`  ${rel(join(dist, file))}`);
 }
