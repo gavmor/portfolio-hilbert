@@ -25,7 +25,7 @@ test('the committed data passes the build gate', () => {
   const verdict = validateSiteData(records, meta);
   assert.deepEqual(verdict.problems, []);
   assert.equal(verdict.ok, true);
-  assert.equal(verdict.count, 125);
+  assert.equal(verdict.count, 126); // tracks data/repos.json; update with the data
 });
 
 test('a private repo without an overlay opt-in fails the build', () => {

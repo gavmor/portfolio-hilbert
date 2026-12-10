@@ -10,7 +10,8 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { normalizeRepo, selectRepos, sortRepos, validate } from './fetch_repos.mjs';
+import { normalizeRepo, selectRepos, sortRepos, validate, withReadmes } from './fetch_repos.mjs';
+import { countWords, MAX_WORDS } from './readme_excerpt.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -40,6 +41,7 @@ test('normalizeRepo maps GitHub fields to the portfolio record shape', () => {
   assert.deepEqual(record, {
     name: 'alpha',
     description: 'alpha description',
+    readme_excerpt: null,
     language: 'Python',
     stars: 3,
     topics: ['a', 'b'],
@@ -90,6 +92,47 @@ test('showPrivate emits the overlay blurb, never the API description', () => {
   assert.equal(repo.visibility, 'private');
   assert.equal(repo.description, 'A case study.');
   assert.equal(repo.curated, true);
+});
+
+test('a private repo never carries a README excerpt, even when its README is readable', () => {
+  const overlay = { repos: { secret: { blurb: 'A case study.', showPrivate: true } } };
+  const selected = selectRepos([raw('secret', { isPrivate: true, visibility: 'PRIVATE' })], { overlay });
+  // Even if the README text is handed to the attach step, it must not land on a
+  // private record: a public README of a private repo is still not public data.
+  const attached = withReadmes(selected, { secret: '# secret\n\nInternal architecture notes that must not ship.' });
+  const [repo] = attached;
+  assert.equal(repo.name, 'secret');
+  assert.equal(repo.visibility, 'private');
+  assert.equal(repo.readme_excerpt, null);
+  assert.doesNotThrow(() => validate(attached));
+});
+
+test('validate refuses a private record that somehow carries README text', () => {
+  const overlay = { repos: { secret: { blurb: 'A case study.', showPrivate: true } } };
+  const [repo] = selectRepos([raw('secret', { isPrivate: true, visibility: 'PRIVATE' })], { overlay });
+  assert.throws(
+    () => validate([{ ...repo, readme_excerpt: 'leaked prose' }]),
+    /private repo carries a README excerpt/,
+  );
+});
+
+test('withReadmes attaches excerpts to public repos and null where there is no README', () => {
+  const selected = selectRepos([raw('alpha'), raw('beta')]);
+  const attached = withReadmes(selected, {
+    alpha: '# alpha\n\nThe first paragraph that explains what alpha is for.',
+    beta: null,
+  });
+  const byName = Object.fromEntries(attached.map((r) => [r.name, r]));
+  assert.equal(byName.alpha.readme_excerpt, 'The first paragraph that explains what alpha is for.');
+  assert.equal(byName.beta.readme_excerpt, null);
+  // The input records are not mutated: selectRepos output stays reusable.
+  assert.equal(selected[0].readme_excerpt, null);
+});
+
+test('validate refuses an excerpt over the word cap', () => {
+  const [repo] = selectRepos([raw('alpha')]);
+  const tooLong = Array.from({ length: MAX_WORDS + 1 }, () => 'word').join(' ');
+  assert.throws(() => validate([{ ...repo, readme_excerpt: tooLong }]), /max 90/);
 });
 
 test('forks are excluded by default and flagged when included', () => {
@@ -183,6 +226,7 @@ test('committed data/repos.json holds only public, non-fork repos, newest push f
         'live_url',
         'name',
         'pushed_at',
+        'readme_excerpt',
         'screenshots',
         'size',
         'stars',
@@ -191,6 +235,24 @@ test('committed data/repos.json holds only public, non-fork repos, newest push f
       ].sort(),
       `${repo.name} has an unexpected field set`,
     );
+    // readme_excerpt: null when the repo has no README, otherwise plain prose.
+    if (repo.readme_excerpt !== null) {
+      const excerpt = repo.readme_excerpt;
+      assert.equal(typeof excerpt, 'string', `${repo.name} readme_excerpt is not a string`);
+      assert.ok(countWords(excerpt) > 0, `${repo.name} has an empty readme_excerpt`);
+      assert.ok(
+        countWords(excerpt) <= MAX_WORDS,
+        `${repo.name} readme_excerpt is ${countWords(excerpt)} words (max ${MAX_WORDS})`,
+      );
+      assert.doesNotMatch(
+        excerpt,
+        /\]\(|`|```|&nbsp;|<\/?(?:p|div|img|a|br|span|code|pre|table|ul|ol|li|h[1-6]|blockquote)\b|^#/im,
+        `${repo.name} readme_excerpt leaked markup`,
+      );
+      assert.doesNotMatch(excerpt, /[ \t]{2,}|\n{3,}/, `${repo.name} readme_excerpt has un-collapsed whitespace`);
+      assert.ok(excerpt.split('\n\n').length <= 3, `${repo.name} readme_excerpt has more than 3 paragraphs`);
+      assert.ok((excerpt.match(/…/g) || []).length <= 1, `${repo.name} readme_excerpt has more than one ellipsis`);
+    }
     assert.equal(repo.html_url, `https://github.com/gavmor/${repo.name}`);
     assert.ok(!Number.isNaN(Date.parse(repo.pushed_at)), `${repo.name} has a bad pushed_at`);
     assert.ok(!Number.isNaN(Date.parse(repo.created_at)), `${repo.name} has a bad created_at`);

@@ -1,7 +1,29 @@
 [
   {
+    "name": "portfolio-hilbert",
+    "description": "Portfolio: every project as a tile on a Hilbert curve, ordered and coloured by recency",
+    "readme_excerpt": "Every project as a tile on a Hilbert curve: order follows recency, colour follows recency. A static page rendered from generated data, deployed to GitHub Pages.\n\nSource of truth for the build: issue #1.\n\npnpm build needs an authenticated GitHub CLI: gh auth status should already work, because the data step shells out to gh repo list gavmor. …",
+    "language": "JavaScript",
+    "stars": 0,
+    "topics": [],
+    "created_at": "2026-12-10T19:06:40Z",
+    "pushed_at": "2026-12-10T19:56:45Z",
+    "html_url": "https://github.com/gavmor/portfolio-hilbert",
+    "size": 0,
+    "homepage": null,
+    "visibility": "public",
+    "fork": false,
+    "archived": false,
+    "live_url": null,
+    "screenshots": [],
+    "featured": false,
+    "hidden": false,
+    "curated": false
+  },
+  {
     "name": "us-cartograms",
     "description": "US cartograms in Vega-Lite: ZIP-code dot map, states Demers / tile-grid / contiguous diffusion (go-cart-wasm, client-side), from 2020 Census data",
+    "readme_excerpt": "Cartograms of the United States rendered with Vega-Lite — and, where Vega-Lite proves inflexible, with its constitutive dependencies (Vega, D3/TopoJSON, and go-cart-wasm).\n\nThe work starts from a simple fact, verified against the literature: no single cartogram algorithm can simultaneously guarantee zero statistical error, perfect shape preservation, and intact topological adjacencies (Alam, Kobourov & Veeramoni 2015; Nusrat & Kobourov 2016). So the rendering approach has to be chosen per dataset — and this repo tests the three main paradigms side by side on the same authoritative data, so the trade-offs are …",
     "language": "HTML",
     "stars": 0,
     "topics": [],
@@ -22,6 +44,7 @@
   {
     "name": "humanitarian-needs-report",
     "description": "People needing humanitarian aid in 2026, weighted by 2025 conflict deaths — a treemap of estimate distributions, not single averages",
+    "readme_excerpt": "People needing humanitarian aid in 2026, weighted by 2025 violence deaths (UCDP organised violence + ACLED political violence, combined) — drawn as a treemap of estimate distributions, not single averages.\n\nSources disagree wildly because they use different definitions, not because of errors — and averaging them would hide that. Myanmar's 2025 deaths run 2,317 (UCDP) to 15,468–16,927 (ACLED/IISS); Sudan's run 17,000 (ACLED) to 90,837 (UCDP high). Every crisis's deaths and need are therefore fitted distributions (Metalogs), sampled 10,000 times, and the chart shows the medians with P10–P90 frames. See methodology-v3.md …",
     "language": "Python",
     "stars": 0,
     "topics": [],
@@ -42,6 +65,7 @@
   {
     "name": "sipkit",
     "description": null,
+    "readme_excerpt": "Components of the Standard without code here, each tracked as an issue: C FFI library (#4), rayon multithreading (#5). Cholesky / Gaussian copula (#2) is done in Rust + WASM. The lookup evaluation path (#1) and Zod model validation (#3) exist in the kernel, the WASM bridge, and the TypeScript shell — but neither issue's acceptance is fully met yet: the canonical libraries still aren't vendored into fixtures/canonical/, so no Lib 06 trial reproduction or all-10-libs parse check runs, and #3's separate @gavmor/sipkit-schema package was superseded by validating inside core. …",
     "language": "Rust",
     "stars": 0,
     "topics": [],
@@ -62,6 +86,7 @@
   {
     "name": "regular-labs",
     "description": "GPU/generative-render experiment write-ups — ComfyUI, H3, Concourse",
+    "readme_excerpt": null,
     "language": "Python",
     "stars": 0,
     "topics": [],
@@ -82,6 +107,7 @@
   {
     "name": "calgary-mc",
     "description": "Procedural converter: City of Calgary 3D building data to Minecraft schematics",
+    "readme_excerpt": "A reusable utility, not a one-off script. It fetches the City of Calgary's open 3D building data, extrudes every footprint to its real roof height at 1 block = 1 metre, and writes a Sponge Schematic v3 (.schem) that WorldEdit / FAWE can paste into a Java Minecraft world — plus a top-down preview PNG for a quick visual check.\n\nInspired by Helsinki 3D (the city's digital twin); Calgary's equivalent source is Open Calgary.\n\nEvery successful run prints one JSON summary to stdout (bbox, buildings fetched/converted, dimensions, height range, output …",
     "language": "Python",
     "stars": 0,
     "topics": [],
@@ -102,6 +128,7 @@
   {
     "name": "tour-brochure-builder",
     "description": null,
+    "readme_excerpt": "Interactive tour brochure authoring with Leaflet and OpenStreetMap.\n\nLayout, sharing and data decisions live in docs/SPEC.md.\n\nThe Vitest suite runs in jsdom, which has no layout, no scrolling and no touch. Anything that depends on those — page scroll, tap handling, viewport geometry — belongs in e2e/ instead. First run needs the browser …",
     "language": "TypeScript",
     "stars": 0,
     "topics": [],
@@ -122,6 +149,7 @@
   {
     "name": "minitel-rpg",
     "description": "Minitel RPG: Minority Report on Teletel (POC)",
+    "readme_excerpt": "A roleplaying game played entirely through French Videotex (Minitel/Teletel). No world outside the terminal: every scene is a 40x25 screen, every verb a Minitel key.\n\nSource texts: Philip K. Dick (Calibre library, ~/cubby/lib-of-al). See docs/pkd-interfaces.md.\n\nThat second half matters. CI runs the end-to-end suite and nothing else, so the commit hook is still the only thing standing between a translated catalog and a row that falls off the 40-column screen. If you cloned before the hook existed, or you ever see commits going through without it, run pnpm exec lefthook …",
     "language": "TypeScript",
     "stars": 0,
     "topics": [],
@@ -142,6 +170,7 @@
   {
     "name": "flutter",
     "description": "Browser-based WebXR memory space with spatial voice notes and semantic butterfly constellations",
+    "readme_excerpt": "A WebXR memory space: tap a controller trigger or pinch to summon a visible butterfly immediately. A short release leaves it perched in SUMMONED state, with Record/Delete controls. Hold for 160 ms to begin recording when AI is ready, or choose Record on its card later. Processed memories join a room-shaped semantic constellation; near-hand/controller plucking opens the memo and plays its HRTF voice audio. Desktop has an always-enabled Summon butterfly action alongside recording and typed-note controls.\n\nOpen the HTTPS Vite URL (or localhost). Use Prepare microphone before XR, then enter …",
     "language": "TypeScript",
     "stars": 0,
     "topics": [],
@@ -162,6 +191,7 @@
   {
     "name": "skene",
     "description": "A web page as a semantic Scene, and the perceive-decide-act loop that drives it toward a goal.",
+    "readme_excerpt": "A web page as a semantic Scene, and the perceive → decide → act loop that drives it toward a goal. Extracted from aristodromos, the browser extension that hosts it. Nothing in here knows about extensions, ports or storage, and nothing in here knows about any particular site or application.\n\nThe optional dependencies are peer dependencies: install only what the subpaths you import need.\n\nEach GitHub Release carries a built tarball; depend on it by URL, so nothing builds on install …",
     "language": "TypeScript",
     "stars": 0,
     "topics": [],
@@ -182,6 +212,7 @@
   {
     "name": "crying-wolf-repro",
     "description": "Reproduction of the crying-wolf bubble-detection study: parallel LLM extraction of Economist articles plus causal deterministic econometrics (ER / 3PRF / DFM recursive indexes, probit, LOBO AUROC, policy usefulness, NSR, return predictability). Bun + Biome + Lefthook.",
+    "readme_excerpt": "A TypeScript (Bun) reproduction of the \"crying wolf\" bubble-detection study: can language in _The Economist_ archive warn, in real time, that an asset-price bubble is forming — without crying wolf at every rally?\n\nNo API key is needed — any non-empty value works, and the runner fills in \"ollama\" when no key is set. Use a low concurrency for a local model (--concurrency 4); the default of 25 is tuned for the OpenAI API.\n\nSet OPENAI_API_KEY in .env and leave LLM_BASE_URL unset. The live runner uses gpt-4o-mini by default. For …",
     "language": "TypeScript",
     "stars": 0,
     "topics": [],
@@ -202,6 +233,7 @@
   {
     "name": "podcaster-primer",
     "description": "Panda's guided solo-podcast workbook, built to PDF with Takumi",
+    "readme_excerpt": "Panda's solo podcast workbook: five topics, each with two exercises, a feedback-and-retry loop, an independent final assessment, and a sourced reading list. Panda speaks first and researches afterward; the method page says so, and CI checks that it still does.\n\nEvery push to main builds the PDF with Takumi, checks it, and publishes it as a GitHub Release asset. Get the latest PDF from the Releases page.\n\nRequirements: Node >= 18, Python 3, poppler-utils (pdfinfo, pdftotext, pdffonts, pdftoppm) for the checks, and pypdf (pinned in tools/requirements.txt) to impose the pocket …",
     "language": "Python",
     "stars": 0,
     "topics": [],
@@ -222,6 +254,7 @@
   {
     "name": "diataxis-skills",
     "description": "Agent skills built on the Diátaxis documentation framework",
+    "readme_excerpt": "Agent skills built on the Diátaxis documentation framework.\n\nAdd -g to install for your user instead of the current project.\n\nskills/documentation-writer/references/ contains copies of pages from the official Diátaxis repository. To refresh them …",
     "language": "Shell",
     "stars": 0,
     "topics": [],
@@ -242,6 +275,7 @@
   {
     "name": "foothill-planner",
     "description": null,
+    "readme_excerpt": "Plans a Foothill College course schedule from your own record: your Degree Works audit, your transcripts, Foothill's published schedule and Foothill's transfer-equivalency list. Written in Haskell, with the tests that pin its behaviour.\n\nEverything personal stays out of this repository, in ~/Documents/diary/Study/Transcripts: the transcripts (foothill.pesc.xml, ucsc.pesc.xml), the audit and its PDFs, requirements.json, preferences.toml and ucsc-assumptions.toml. The planner reads the last three from the folder that holds the transcripts. The tests that use your real record read that folder from $PLANNER_PRIVATE, which mise sets in tabulate/mise.toml.\n\ncabal test runs without any …",
     "language": "Haskell",
     "stars": 0,
     "topics": [],
@@ -262,6 +296,7 @@
   {
     "name": "aristodromos",
     "description": "A browser extension assisting users in the navigation of the web.",
+    "readme_excerpt": "A browser extension whose agent pursues a goal on the web — it reads the page, strategizes, acts, and adapts across as many steps as the task takes, driving the page the way a person chasing an objective would. Under the hood it perceives the page as a semantic model, decides with a local LLM, actuates, and re-perceives.\n\nGive the agent an objective — \"book the cheapest nonstop\", \"sign in and download the latest invoice\", \"find the seller and message them\" — and let it pursue that goal to completion …",
     "language": "TypeScript",
     "stars": 0,
     "topics": [],
@@ -282,6 +317,7 @@
   {
     "name": "dream-rsi-plugin",
     "description": null,
+    "readme_excerpt": "DREAM-RSI (recursive self-improvement through replayed discovery trees) as an Oh My Pi (omp) extension. Online rollouts record discovery trees; offline \"dreaming\" replays them at zero execution cost to evaluate and select improved exploration policies across a beta sweep.\n\nGenerated from the conversation in docs/conversation.md.\n\nState lives in .dream-rsi/ in the workspace. …",
     "language": "TypeScript",
     "stars": 0,
     "topics": [],
@@ -302,6 +338,7 @@
   {
     "name": "battatui",
     "description": "Terminal battery monitor built with ratatui",
+    "readme_excerpt": "A Linux terminal monitor for battery charge, usage, trends and predictions, built with ratatui.\n\nPress q or Ctrl-C to quit; press r to clear the history. The terminal is restored on exit. A missing or unreadable battery is shown as unavailable and retried automatically. The monitor selects the first readable battery in alphabetical sysfs order; it does not aggregate multiple batteries.\n\nLinux power-supply sysfs is sampled every five seconds. Charge is shown in mAh when the device exposes charge, or Wh when it exposes energy. Power is the device's reported …",
     "language": "Rust",
     "stars": 0,
     "topics": [],
@@ -322,6 +359,7 @@
   {
     "name": "quiet-leadership",
     "description": "David Rock's Quiet Leadership: Six Steps framework for leaders to help others think differently.",
+    "readme_excerpt": null,
     "language": null,
     "stars": 0,
     "topics": [],
@@ -342,6 +380,7 @@
   {
     "name": "gavmor.github.io",
     "description": "Personal website of Gavin Morgan.",
+    "readme_excerpt": "The homepage is built with mdsite and deployed to GitHub Pages from main. Edit src/index.md for the page, src/style.css for styling, and template.html for the shared shell. The blog is deployed separately at /blog/.\n\nRun npm ci && npm run build to generate dist/, then npm run serve to preview at Keep src/CNAME in the build to preserve the custom domain.\n\nThe background simulation is adapted from political-circus and is disabled when reduced motion is requested.",
     "language": "JavaScript",
     "stars": 0,
     "topics": [],
@@ -362,6 +401,7 @@
   {
     "name": "blog",
     "description": null,
+    "readme_excerpt": "A small static blog intended for https://www.gavmor.com/blog/. It uses mdsite for the index and static files, and marss for Markdown rendering and the RSS feed. The build also creates an individual, shareable page for each post. Nothing in the diary is included or copied automatically. Only put material here that is approved for publication.\n\nRequires Node.js 20 or later, npm, and Python 3 for the optional local server.\n\nOpen. The build recreates dist/ from scratch, so do not keep hand-edited files there. It does not deploy anything. Individual pages are …",
     "language": "JavaScript",
     "stars": 0,
     "topics": [],
@@ -382,6 +422,7 @@
   {
     "name": "graphrag-ncm",
     "description": null,
+    "readme_excerpt": "Exploring HazyResearch/ncm (Next-Concept Modeling: parallel, coarse-to-fine, non-autoregressive text generation) as an accelerated backend for bounded-output stages of microsoft/graphrag: Global Search map-stage relevance scoring, and entity extraction.\n\nFinal report (start here): docs/findings.md -- what was measured, what it does and does not show, and the limits to read before quoting any number. At the tested scale and data, NCM produced valid, bounded, fast output (6-13 ms) but did not match simple non-neural baselines on content quality. A trained Multi-News drafter supported only 10% of its claims; a matched-size early-stopped autoregressive control …",
     "language": "Python",
     "stars": 0,
     "topics": [],
@@ -402,6 +443,7 @@
   {
     "name": "antfly-hyde",
     "description": null,
+    "readme_excerpt": "Experiments with hypothetical-document retrieval over Roman-history ebooks stored in Antfly, plus the pipeline that builds that corpus. Install dependencies with uv sync.\n\nFor development, run uv sync and uv run lefthook install after cloning. The pre-commit hook checks staged Python files with Ruff (lint, formatting, and cyclomatic complexity) and complexipy (cognitive complexity), and runs ty and jscpd across the Python project. Run them manually with uv run ruff check ., uv run ruff format --check ., uv run ruff check --select C901 ., uv run complexipy app ebooks reverse, uv …",
     "language": "Python",
     "stars": 0,
     "topics": [],
@@ -422,6 +464,7 @@
   {
     "name": "fastapi-skill",
     "description": "FastAPI documentation skill for Claude Code",
+    "readme_excerpt": null,
     "language": null,
     "stars": 0,
     "topics": [],
@@ -442,6 +485,7 @@
   {
     "name": "podpedia",
     "description": null,
+    "readme_excerpt": "An automated pipeline that ingests a podcast RSS feed, processes episodes concurrently, and uses local LLMs to extract structured data — building a searchable encyclopedia of guests, companies, and ideas.\n\nTranscription and extraction are the expensive stages, so the engine keeps their results in a persistent cache and reuses them on a later run.\n\nThe cache is not the --output directory. That directory is a scratch workspace: a caller is free to hand the engine an empty one for every job and delete it afterwards, so what it contains is …",
     "language": "Go",
     "stars": 0,
     "topics": [],
@@ -462,6 +506,7 @@
   {
     "name": "new-angeles-map",
     "description": "Interactive Leaflet/OpenStreetMap map of New Angeles, Ecuador — the megacity from Shadow of the Beanstalk (Android universe), with its twelve districts, canon landmarks, and sourcebook reference layers.",
+    "readme_excerpt": null,
     "language": "HTML",
     "stars": 0,
     "topics": [],
@@ -482,6 +527,7 @@
   {
     "name": "am-halftone-skill",
     "description": "Simulate printed AM halftone dot grids on digital images — ImageMagick CMYK-channel recipe (after dead.garden)",
+    "readme_excerpt": "Simulate a printed AM halftone dot grid on a digital image with ImageMagick: split into CMYK channels, overlay a rotated checkerboard threshold tile on each channel at print screen angles, recombine — so tone is carried by dot size, like ink on paper.\n\nOptions: --width (default 800), --scale (dot size, default 2), --contrast (sigmoidal pre-boost, default 0, 4–6 is punchy), --palette, --colors (default 32), --pink (default #A2719B). Needs ImageMagick 6 (convert) or 7 (magick).\n\n\"Tank Man\", Tiananmen Square, Beijing, 5 June 1989 — photo by Stuart Franklin (Magnum Photos). Transforms …",
     "language": "Shell",
     "stars": 0,
     "topics": [],
@@ -502,6 +548,7 @@
   {
     "name": "software-dev-sim-web",
     "description": "StrategyKit — visual strategy studio for the software-dev-sim engine (Preact + Vite, deployed to GitHub Pages)",
+    "readme_excerpt": "StrategyKit — a visual strategy studio for the @gavmor/software-dev-sim game engine. Build a prioritized rule stack (\"if coverage < 75% → write tests\"), run a deterministic 100-day simulation against the real engine, and watch the day-by-day story unfold.\n\nPreact + TypeScript + Vite + pnpm, Remeda for data transforms, Tailwind CSS v4 for styling. The simulation drives the published engine package — no game logic is duplicated in this repo.\n\nThe engine package lives on GitHub Packages, so installs need a token with read:packages …",
     "language": "TypeScript",
     "stars": 0,
     "topics": [],
@@ -522,6 +569,7 @@
   {
     "name": "rap-lyrics",
     "description": null,
+    "readme_excerpt": "Deconstructed hip-hop flow architecture, phonetic rhyme matrices, and prosodic scansion for AI agents and lyricists.\n\nBased on the canonical musicological research in the Vox Earworm documentary \"Rapping, deconstructed: The best rhymers of all time\" (featuring Estelle Caswell and musicologist Martin Connor), alongside academic prior art from Adam Bradley (Book of Rhymes), Paul Edwards (How to Rap), Eric Malmi (DopeLearning / DeepBeat), and Hussein Hirjee & Daniel G. Brown (ISMIR).\n\nTransformer LLMs operate on Byte-Pair Encoding (BPE) tokens, which strip phonetic acoustics and syllable counts. This repository bundles a standalone Model …",
     "language": "Python",
     "stars": 0,
     "topics": [],
@@ -542,6 +590,7 @@
   {
     "name": "memory-provider-evals",
     "description": "DeepEval suite benchmarking Hermes durable-memory providers on the traced-harness instrument",
+    "readme_excerpt": "A DeepEval suite benchmarking Hermes durable-memory providers, layered on the traced-harness instrument.\n\nSeparation of concerns: traced-harness is the instrument — it drives the agent, records OpenTelemetry spans, and writes JSONL traces. It knows nothing about DeepEval. This repo is the study: it defines what \"good memory\" means, supplies the providers under test, and scores them.\n\nThe deterministic metrics subclass BaseConversationalMetric, so they are first-class DeepEval metrics (scored, reported, and pushed to Confident AI like any built-in) while needing no judge model or network. …",
     "language": "Python",
     "stars": 1,
     "topics": [],
@@ -562,6 +611,7 @@
   {
     "name": "foxhole-styles",
     "description": null,
+    "readme_excerpt": "The Foxhole field-paperwork design system — alt-history WWI/WWII typewritten staff paperwork: baked aged-paper plates, TT2020 typewriter body with contextual alternates, Special Elite display type, overstrike bold, ruled section headings, specification tables, dirty-white correction patches, rubber stamps, routing blocks, and mastheads.\n\nThis repo is the single source of truth for the Foxhole look. It is a shared dependency of\n\ndist/ is committed. Python consumers install this repo straight from a pinned Git URL and never run npm, so the generated artifacts have to be in the tree. npm run check is …",
     "language": "Python",
     "stars": 0,
     "topics": [],
@@ -582,6 +632,7 @@
   {
     "name": "diegetic-docs",
     "description": "Generate diegetic in-world documents (military orders, forms) and planning charts (Gantt, capacity) on aged paper with typewriter typography — WeasyPrint + PIL toolkit",
+    "readme_excerpt": "Generate diegetic in-world documents — military orders, requisition forms, staff paperwork — and planning charts (Gantt timetables, capacity step-charts) on aged paper with typewriter typography. For LARP props, tabletop handouts, and anything that should look typed, stamped, and filed.\n\nProven on: an 11-page Warden requisition order (Form LQ-7, rev. 2) with a production Gantt and power-plan chart — all figures traced to the source text.",
     "language": "Python",
     "stars": 0,
     "topics": [],
@@ -602,6 +653,7 @@
   {
     "name": "foxhole-mcp",
     "description": "Foxhole MediaWiki MCP Server & CLI with structured game data parsing",
+    "readme_excerpt": "A custom Model Context Protocol (MCP) server and CLI tool for foxhole.wiki.gg.\n\nUnlike generic MediaWiki MCP servers that return unparsed wikitext or entire web pages, this server extracts and parses Foxhole-specific structures into clean, typed, token-efficient JSON data for LLMs and command-line usage.\n\nTo connect this server to your MCP client (Claude Desktop, Claude Code, Antigravity, Cursor, etc.), add the server to your mcpServers configuration …",
     "language": "Python",
     "stars": 0,
     "topics": [],
@@ -622,6 +674,7 @@
   {
     "name": "foxhole-hud",
     "description": null,
+    "readme_excerpt": "A transparent, click-through strategic overlay HUD for Foxhole powered by a sub-millisecond local OpenCV computer vision engine, Belief-Desire-Intention (BDI) / Goal-Driven Autonomy (GDA) arbitration, and integration with the Foxhole MediaWiki MCP server.\n\nRuns completely out-of-band at 20 FPS with zero LLM tokens during the live control loop.\n\nProcess uses single-instance locking via /dev/shm/foxhole_hud.pid. …",
     "language": "Python",
     "stars": 1,
     "topics": [],
@@ -642,6 +695,7 @@
   {
     "name": "resume",
     "description": "Gavin N. Morgan — résumé source (HTML) with CI that renders the designed PDF and cuts a release on every push.",
+    "readme_excerpt": "Gavin N. Morgan's résumé, kept as source and built by CI.\n\n(WeasyPrint also needs Pango: libpango-1.0-0 and libpangoft2-1.0-0.)",
     "language": "HTML",
     "stars": 0,
     "topics": [],
@@ -662,6 +716,7 @@
   {
     "name": "akv-arena-divergence-repro",
     "description": "Deterministic token divergence in llama.cpp-adaptive-kv-streaming phase arena at ctx 262144 / arena 3072 on an RTX 3090 — reproducer, matrix, raw logs",
+    "readme_excerpt": "Evidence bundle for a question addressed to RaymondHuang210129/llama.cpp-adaptive-kv-streaming, branch feature/kv-stream-phase-arena, commit d7680c6.\n\nThis is a clarification request, not a bug report. I ran the phase-arena branch on hardware it is explicitly not tuned for (RTX 3090 24 GiB, vs the documented RTX 5070 Ti 16 GiB) and picked an arena size by hand. I would like to know whether the number I picked was outside what you support before I read anything into the result.\n\nWith --kv-stream-arena-mib 3072 at --ctx-size 262144, llama-server emits a different token sequence than the same …",
     "language": "Python",
     "stars": 0,
     "topics": [],
@@ -682,6 +737,7 @@
   {
     "name": "charref-gen",
     "description": "Esoteria (1998) character/enemy roster -> MiniMax H3 T2VA reference-sheet generation pipeline",
+    "readme_excerpt": "MiniMax H3 T2VA (text-to-video+audio) character-reference-sheet generation for the full Esoteria (1998, Kirin Entertainment / Mobeus Designs) playable-character + enemy roster, run through the same Concourse-gated generative pipeline as blades68-lora's h3-charref-fullredo job.\n\nStandalone repo by design: separate from both blades68-lora (the Concourse job architecture this ports) and esoteria-remaster (the in-engine asset port, a distinct parallel effort -- see data/raw_texture_status.md). This repo only reads roster names/lore from the Esoteria asset RE work; it does not vendor or modify that codebase.\n\nThe 4-shot template (head closeup / full-body front / back / side …",
     "language": "Python",
     "stars": 0,
     "topics": [],
@@ -702,6 +758,7 @@
   {
     "name": "itch-cicd",
     "description": "Push-to-main CI/CD from a GitHub game repo to itch.io: WeasyPrint PDFs, booklet signatures, semver releases, butler publish.",
+    "readme_excerpt": "Push-to-main CI/CD from a GitHub game repo to itch.io: render PDFs with WeasyPrint, impose print-ready booklet signatures, cut semver GitHub releases, and publish to itch.io via butler — plus the itch.io page setup playbook and every production gotcha, encoded as an executable gate.\n\nThen set the repo variable ITCH_TARGET (itch-username/game-slug) and the repo secret BUTLER_API_KEY (from itch.io/user/settings/api-keys), and verify the itch.io account's email address — butler refuses uploads until you do.\n\nValidate any workflow any time with bin/check.py <workflow.yml>.",
     "language": "Python",
     "stars": 0,
     "topics": [],
@@ -722,6 +779,7 @@
   {
     "name": "ereader-book-prep-skill",
     "description": null,
+    "readme_excerpt": "A complete pipeline for acquiring, parsing, optimizing, organizing, and syncing e-books for low-RAM e-paper devices (especially the Xteink X4, X3, and M5Paper), and syncing them to local SD cards and Calibre.\n\nSee SKILL.md for the complete workflow documentation.",
     "language": "Python",
     "stars": 0,
     "topics": [],
@@ -742,6 +800,7 @@
   {
     "name": "schelling-campaign-map",
     "description": "Turn a board game image into a Voronoi point-crawl campaign map, starting from the board's salient Schelling points.",
+    "readme_excerpt": "Turn a board game image into a Voronoi point-crawl campaign map, starting from the board's salient Schelling points — the locations every player would naturally coordinate on.\n\nNo random seeds. No Poisson-disc filler. The board tells you where the regions go.\n\nThomas Schelling observed that people coordinate on salient points without communicating. Board games are full of them: the castle everyone recognizes, the hazard square everyone remembers, the named location on the card. This skill turns those points into a campaign map …",
     "language": "Python",
     "stars": 0,
     "topics": [],
@@ -762,6 +821,7 @@
   {
     "name": "campaign-matrix",
     "description": "Bind quest content to campaign geography: 5x5 quest matrix + 5-room dungeons on supply centers.",
+    "readme_excerpt": "Bind quest content to campaign geography. Given the supply centers of a campaign map, generate the 5×5 quest matrix (5 quests × 5 beats, dealt round-robin onto centers ranked by land-adjacency degree, so the best-connected centers recur as hubs) and a themed 5-room dungeon per supply center.\n\nEntering a center's cell exposes its dungeon and fires its matrix step.\n\nThis is a companion to the schelling-campaign-map skill — it reads that skill's typed graph JSON (bin/graph_model.py's to_json()), fills each node's matrix_cells and dungeon_template, and renders the matrix + dungeon tables. …",
     "language": "Python",
     "stars": 0,
     "topics": [],
@@ -782,6 +842,7 @@
   {
     "name": "severance-primed",
     "description": "Severance Primed — a Cortex Prime tabletop RPG of Lumon Industries and the severed floor",
+    "readme_excerpt": "A Cortex Prime tabletop roleplaying game of Lumon Industries and the severed floor — built from the Nine Principles. Corporate dystopia, paranoid espionage thriller, religious cult drama.\n\nAll pages are US Letter. The trait halos follow Miriam Robern's canonical geometry: a painted portrait ringed by one thin continuous circle studded with die glyphs, trait labels to the side of each die, name as caption below.\n\nThe basis document is formatted as a genuine Lumon Industries publication — Handbook for the Severed Employee, Macrodata Refinement Division (Doc. No. LUM-MDR-0047, Rev. 12) …",
     "language": "HTML",
     "stars": 0,
     "topics": [],
@@ -802,6 +863,7 @@
   {
     "name": "explore-it-skill",
     "description": "Exploratory testing knowledge vault & agent skills suite based on Elisabeth Hendrickson's Explore It!",
+    "readme_excerpt": "A persistent, compiled knowledge base and suite of Agent Skills codifying the exploratory testing methodologies from Elisabeth Hendrickson's seminal book, Explore It! Reduce Risk and Increase Confidence with Exploratory Testing, combined with the agentic workflow architecture pioneered by Addy Osmani.\n\nThis project is built directly upon the pioneering work of Elisabeth Hendrickson\n\nSpecial credit also to Addy Osmani for the design principles articulated in Agent Skills …",
     "language": null,
     "stars": 0,
     "topics": [],
@@ -822,6 +884,7 @@
   {
     "name": "x86-cpp-reversing-skill",
     "description": "Claude Code skill for reverse-engineering 32-bit little-endian x86 C++ binaries (vtables, RTTI, inheritance recovery)",
+    "readme_excerpt": "A Claude Code skill for reverse-engineering 32-bit little-endian x86 (IA-32) binaries and disassembly compiled from C++. Recovers class layouts, vtables, virtual dispatch, and RTTI/inheritance hierarchies from ELF or PE binaries, and covers the workflows that come up once you have that structure: recovering a custom file format, mapping a data file's indexed entries back to the code/entity that uses them, and recognizing obfuscation or anti-debugging tricks along the way.\n\nBuilt for agent use: SKILL.md is the entry point an agent reads, written so that mechanical, well-specified work (ABI struct layouts …",
     "language": "Python",
     "stars": 0,
     "topics": [],
@@ -842,6 +905,7 @@
   {
     "name": "flay-video",
     "description": "Semantic keyframe extraction from video: CPU-decode ingestion (ffmpeg) + CLIP embeddings + HDBSCAN clustering, orchestrated via Concourse",
+    "readme_excerpt": "Semantic keyframe extraction from video: CPU-decode ingestion (ffmpeg) → CLIP ViT-L/14 embeddings → HDBSCAN clustering, orchestrated as a standalone Concourse pipeline.\n\nGiven a raw video source, this produces a small set of representative keyframes — one per visually-distinct scene, with pans/crossfades/near-duplicate frames automatically dropped as HDBSCAN \"noise\" rather than needing to be hand-detected.\n\nSplit out of gavmor/comfyui-workflows (the blades68-lora repo) on 2026-08-31 — this is a generic, reusable capability that works on any video source, not tied to Blade '68 content. Same reasoning that put gavmor/T2VA in its own repo …",
     "language": "Python",
     "stars": 0,
     "topics": [],
@@ -862,6 +926,7 @@
   {
     "name": "cvcuda-bug-repros",
     "description": "Minimal repros for bugs in NVIDIA CV-CUDA (cvcuda-cu12) and PyNvVideoCodec, filed upstream. See https://github.com/CVCUDA/CV-CUDA/issues/298",
+    "readme_excerpt": "Minimal, isolated reproduction scripts for bugs filed against NVIDIA CV-CUDA and related NVIDIA GPU-compute Python packages (cvcuda-cu12, PyNvVideoCodec).\n\nEach script in this repo corresponds to a specific filed upstream issue. Each script is self-contained (just the script + a clip.mp4 ffmpeg can generate), documents the expected failure mode, and runs in a clean subprocess so the exit code captures crash vs. pass reliably.\n\nBug: cvcuda native objects (cvcuda.Tensor, cvcuda.ExternalBuffer) and PyNvVideoCodec.DecodedFrame crash the Python interpreter when released, even on a plain in-scope keepalive = [] reassignment. Same error class as …",
     "language": "Python",
     "stars": 0,
     "topics": [],
@@ -882,6 +947,7 @@
   {
     "name": "uswds-gsx-registry",
     "description": null,
+    "readme_excerpt": "USWDS-flavored components for gsx, distributed gsxui-style — copy-in, type-checked, server-rendered, zero dependency on the uswds npm package.\n\nComponents carry real usa-* classes; the styles ship as plain CSS written against --usa-* design-token custom properties. Every color reads a shadcn-style semantic token first and falls back to the authentic USWDS primitive, so a bare project renders stock USWDS and a themed gsxui project (including dark-mode re-grades) restyles the components automatically.\n\ngo run github.com/gavmor/uswds-gsx-registry/cmd/uswds-gsx@latest add button input alert go run github.com/gavmor/uswds-gsx-registry/cmd/uswds-gsx@latest list …",
     "language": "Gosu",
     "stars": 0,
     "topics": [],
@@ -902,6 +968,7 @@
   {
     "name": "cortex-primer-skill",
     "description": "Claude Code skill: turn a narrative setting description into a full playable Cortex Prime tabletop RPG build",
+    "readme_excerpt": null,
     "language": null,
     "stars": 0,
     "topics": [],
@@ -922,6 +989,7 @@
   {
     "name": "immich-concourse-resource",
     "description": "Custom Concourse resource type for pushing build assets into Immich via its REST API",
+    "readme_excerpt": "A custom Concourse resource type for pushing build-directory assets into Immich via its REST API: put-only, with optional album and tag auto-provisioning, XMP sidecar binding, and plain-text description binding.\n\nThis is a put-only resource — there is no upstream version to poll, so check and get are no-op stubs. All the real behavior is in out.\n\nAlways returns an empty version list. There is nothing to check against — this resource only ever pushes. …",
     "language": "Python",
     "stars": 0,
     "topics": [],
@@ -942,6 +1010,7 @@
   {
     "name": "hilbert-stream",
     "description": "Live Hacker News comment stream visualized on a Hilbert curve",
+    "readme_excerpt": "Live Hacker News comment stream, visualized on a Hilbert curve. Each new comment claims the next cell along the curve; cells are colored and re-sorted by recency, comment length, or a lightweight sentiment score, and fade in on arrival.\n\nThe HN Algolia Search API sends permissive access-control-allow-origin: * headers natively, so this app fetches it directly from the browser with no CORS proxy involved.\n\nDeploys automatically to GitHub Pages on every push to main via .github/workflows/deploy.yml.",
     "language": "TypeScript",
     "stars": 0,
     "topics": [],
@@ -962,6 +1031,7 @@
   {
     "name": "comox-tide-planner",
     "description": null,
+    "readme_excerpt": null,
     "language": "JavaScript",
     "stars": 0,
     "topics": [],
@@ -982,6 +1052,7 @@
   {
     "name": "room-solver",
     "description": "Wave Function Collapse procedural room/floorplan layouts with architect-locking, targeting Grasshopper/Monoceros",
+    "readme_excerpt": "Wave Function Collapse (WFC) procedural generation for architectural room and floorplan layouts. An architect sees the full entropy/domain (all remaining valid options) at every cell in the grid, and can click any option to lock it in. Locking a cell doesn't drive an incremental/steppable solver — the entire WFC solve re-runs from scratch each time, with all currently-locked cells baked in as fixed seed constraints, producing a fresh grid of remaining possibilities.\n\nThe primary target is Grasshopper (Rhino's visual scripting environment), building on the existing FOSS WFC plugin Monoceros rather …",
     "language": "Shell",
     "stars": 0,
     "topics": [],
@@ -1002,6 +1073,7 @@
   {
     "name": "tboard",
     "description": null,
+    "readme_excerpt": "An interactive, privilege-free visual 3D Ping Dashboard TUI built in Go using Bubble Tea, Lip Gloss, ntcharts, and Bubbles.\n\n(Default View Mode - Press Tab or v to cycle views) All host latency profiles projected onto a 3D isometric grid with depth-ordered solid occlusion.\n\nCombines an ANSI-safe host summary table (with logarithmic sparklines and packet loss progress bars) with an ntcharts live latency stream graph for the selected target host. …",
     "language": "Go",
     "stars": 0,
     "topics": [],
@@ -1022,6 +1094,7 @@
   {
     "name": "xp-coach",
     "description": null,
+    "readme_excerpt": null,
     "language": null,
     "stars": 0,
     "topics": [],
@@ -1042,6 +1115,7 @@
   {
     "name": "aristotle",
     "description": "Obsidian wiki distilling Aristotle's Nicomachean Ethics (Joe Sachs translation)",
+    "readme_excerpt": null,
     "language": "Python",
     "stars": 0,
     "topics": [],
@@ -1062,6 +1136,7 @@
   {
     "name": "classical-gloss",
     "description": "Claude Code skill: locate primary-source classical texts and build word-by-word interlinear glosses",
+    "readme_excerpt": "A Claude Code skill for locating the original-language primary source of a classical/ancient text (Greek, Latin, etc.) and building word-by-word interlinear (\"trilinear\") glosses of specific passages — original-language line, transliteration, short gloss, aligned in monospace.\n\nIt isn't tied to any one author: the underlying method (skip the JavaScript-rendered Perseus reading interfaces, pull the raw TEI XML that PerseusDL publishes on GitHub instead, verify citations against the inline milestone tags, gloss every word rather than a single lifted term) works for any Perseus-hosted Greek or Latin text — Homer, Plato, Thucydides …",
     "language": "Python",
     "stars": 0,
     "topics": [],
@@ -1082,6 +1157,7 @@
   {
     "name": "trav-trade-sim",
     "description": null,
+    "readme_excerpt": "A Morningstar-style speculative trade dashboard for Classic Traveller, built on live data from the Traveller Map API.\n\nThe application code in this repository is licensed under the Apache License 2.0.\n\nThe Traveller game rules and trade mechanics implemented here are based on Classic Traveller Books 2 and 7, copyright © Game Designers' Workshop / Far Future Enterprises. Used with permission from Marc Miller for non-commercial purposes only. …",
     "language": "JavaScript",
     "stars": 0,
     "topics": [],
@@ -1102,6 +1178,7 @@
   {
     "name": "edit-image",
     "description": "Instruction-based, identity-preserving image editing skill for Claude Code, using the Krea 2 Identity Edit LoRA in local ComfyUI",
+    "readme_excerpt": null,
     "language": "Python",
     "stars": 0,
     "topics": [],
@@ -1122,6 +1199,7 @@
   {
     "name": "preact-pwa-template",
     "description": "pnpm · Vite · Preact · Tailwind v4 · TypeScript · Lefthook · PWA template",
+    "readme_excerpt": "A minimal, production-ready template for Progressive Web Apps built with Preact, Vite, and Tailwind CSS v4.\n\nLefthook runs pnpm typecheck and pnpm lint in parallel on every commit. To skip in an emergency",
     "language": "TypeScript",
     "stars": 0,
     "topics": [],
@@ -1142,6 +1220,7 @@
   {
     "name": "audacity-transcribe",
     "description": "Zero-configuration, self-encapsulated transcription plugin for Audacity, driven over mod-script-pipe with a swappable ASR backend (whisper.cpp / VibeVoice via CrispASR).",
+    "readme_excerpt": "A zero-configuration, self-encapsulated transcription plugin for Audacity. An external C++ orchestrator drives Audacity over mod-script-pipe, exports the current selection headlessly, transcribes it locally with a swappable ASR backend, and writes the result back as a label track — all without requiring the user to install Python, PyTorch, or any ML framework.\n\nSee docs/lib/ for the assignment brief and architectural blueprint this implements, and docs/spec/milestone-test-cases.md for the acceptance criteria mapped to the code below.\n\nThis project targets Audacity 3.x's mod-script-pipe specifically — that's the interface the assignment brief and blueprint above …",
     "language": "C++",
     "stars": 0,
     "topics": [],
@@ -1162,6 +1241,7 @@
   {
     "name": "churn-tracker",
     "description": null,
+    "readme_excerpt": "A web-based tracker for \"The Churn\", designed to help Game Masters manage tension pools and random events during tabletop roleplaying sessions (inspired by The Expanse RPG).\n\nThis project is built with React, TypeScript, and Vite.",
     "language": "TypeScript",
     "stars": 0,
     "topics": [],
@@ -1182,6 +1262,7 @@
   {
     "name": "elden-chart",
     "description": null,
+    "readme_excerpt": "A state-of-the-art, high-fidelity interactive scatter plot visualizer that allows players to analyze Elden Ring armor stats across multiple dimensions in real-time.\n\nLive App: Elden Ring Armor Visualizer on GitHub Pages\n\nThe visualizer features a high-end dark-fantasy aesthetic built directly around in-game assets and tactile feedback systems …",
     "language": "TypeScript",
     "stars": 1,
     "topics": [],
@@ -1202,6 +1283,7 @@
   {
     "name": "plot-integration-skill",
     "description": null,
+    "readme_excerpt": null,
     "language": null,
     "stars": 0,
     "topics": [],
@@ -1222,6 +1304,7 @@
   {
     "name": "imei-checker",
     "description": null,
+    "readme_excerpt": "A fast, programmatic CLI tool built with Bun that allows users (developers, IT administrators, security researchers) to query, verify, and validate the registration profile of an International Mobile Equipment Identity (IMEI) number.\n\nYou can run the CLI using bun run start or directly using bun run index.ts.\n\nPerforms an offline Luhn algorithm check to syntactically validate 15-digit and 16-digit (IMEISV) numbers without making any network requests. It automatically sanitizes non-numeric characters from the input. It can also compute the check digit if exactly 14 digits are provided. …",
     "language": "TypeScript",
     "stars": 0,
     "topics": [],
@@ -1242,6 +1325,7 @@
   {
     "name": "mhr",
     "description": null,
+    "readme_excerpt": "A modern, interactive, web-based character sheet for Marvel Heroic Roleplaying (MHR) and Cortex Plus systems. Built with React, TypeScript, Vite, and TailwindCSS.",
     "language": "HTML",
     "stars": 0,
     "topics": [],
@@ -1262,6 +1346,7 @@
   {
     "name": "trophy",
     "description": null,
+    "readme_excerpt": "Parametric trophy model generated with build123d.",
     "language": "Python",
     "stars": 0,
     "topics": [],
@@ -1282,6 +1367,7 @@
   {
     "name": "podpedia-frontend",
     "description": null,
+    "readme_excerpt": null,
     "language": "TypeScript",
     "stars": 0,
     "topics": [],
@@ -1302,6 +1388,7 @@
   {
     "name": "claw-off",
     "description": "The Great American Claw-off — comparative trials of autonomous agent harnesses",
+    "readme_excerpt": "Comparative trials of autonomous agent harnesses — systems that take a goal and execute independently, without human steering per task. NanoClaw is the incumbent.\n\nScope: Only autonomous harnesses are in the running. Driven coding assistants (tools where a human remains in the loop per-task) are catalogued separately below but are not scored.",
     "language": null,
     "stars": 0,
     "topics": [],
@@ -1322,6 +1409,7 @@
   {
     "name": "wasm-microkernel",
     "description": null,
+    "readme_excerpt": "A small Go SDK for embedding WebAssembly plugins in a host application. A thin facade over Extism (which uses wazero under the hood).\n\nThe SDK has one purpose: give plugin authors the developer experience of the Component Model — Go strings in, Go strings out, capabilities that feel like standard library calls — using the most production-ready Wasm plugin framework available for Go today.\n\nThis SDK is a facade. Plugin authors import only github.com/gavmor/wasm-microkernel/guest; host applications import only github.com/gavmor/wasm-microkernel/host. Behind both packages, Extism manages WASI, linear memory, the host-call boundary …",
     "language": "Go",
     "stars": 0,
     "topics": [],
@@ -1342,6 +1430,7 @@
   {
     "name": "axe-plugin-structured-output",
     "description": null,
+    "readme_excerpt": null,
     "language": "Go",
     "stars": 0,
     "topics": [],
@@ -1362,6 +1451,7 @@
   {
     "name": "axe-plugin-thinking",
     "description": "Axe plugin to filter inline thinking/reasoning tokens from LLM output",
+    "readme_excerpt": "A WASM plugin for the Axe microkernel that strips inline thinking/reasoning tokens from LLM output before they reach your pipeline.\n\nMany LLMs emit \"thinking\" tokens alongside their actual response. These tokens are model-specific and break downstream consumers that expect clean output\n\nWhen axe pipes LLM output into a structured pipeline (e.g., JSON parsing), these prefixed thinking tokens cause parse failures …",
     "language": "Go",
     "stars": 0,
     "topics": [],
@@ -1382,6 +1472,7 @@
   {
     "name": "axe-plugin-chimes",
     "description": "A whimsical, yet stringent chimes plugin for the Axe microkernel",
+    "readme_excerpt": "A whimsical, yet stringent chimes plugin for the Axe microkernel that provides audible notifications of agent state changes using Audio Identicons and deterministic synthesis.\n\nThis plugin utilizes a Tri-Module Architecture to securely and efficiently extend the Axe microkernel\n\nThe plugin implements a WASI Reactor that receives protocol.EventDTO payloads and calculates an \"audio identicon\" signature …",
     "language": "Go",
     "stars": 0,
     "topics": [],
@@ -1402,6 +1493,7 @@
   {
     "name": "axe-plugin-otel",
     "description": null,
+    "readme_excerpt": "An OpenTelemetry telemetry extension for the Axe microkernel.\n\nThis plugin allows Axe to emit traces and metrics to any OpenTelemetry-compatible collector via OTLP. It runs within a secure WebAssembly sandbox.",
     "language": "Go",
     "stars": 0,
     "topics": [],
@@ -1422,6 +1514,7 @@
   {
     "name": "cinnamon-ci-monitor",
     "description": null,
+    "readme_excerpt": "A Cinnamon desklet for monitoring GitHub Actions CI statuses across multiple repositories without blocking your desktop UI.\n\nThis decoupling ensures that network hangs or GitHub API limits never cause your desktop environment to freeze.\n\nRun the installation script to copy the files into place and enable the background systemd service …",
     "language": "JavaScript",
     "stars": 0,
     "topics": [],
@@ -1442,6 +1535,7 @@
   {
     "name": "axe-protocol",
     "description": null,
+    "readme_excerpt": "The domain-specific ABI contract for the Axe microkernel.",
     "language": "Go",
     "stars": 0,
     "topics": [],
@@ -1462,6 +1556,7 @@
   {
     "name": "telemetry-wallpaper",
     "description": null,
+    "readme_excerpt": "A real-time token usage telemetry collector and SVG renderer for OpenClaw.\n\nThe extension exposes the following endpoints via the OpenClaw Gateway (default port 18789).\n\nIf your gateway is in token mode (default), you must append your gateway token to all requests …",
     "language": "JavaScript",
     "stars": 0,
     "topics": [],
@@ -1482,6 +1577,7 @@
   {
     "name": "onnx-asr-skill",
     "description": null,
+    "readme_excerpt": "This repository contains the onnx-asr-transcription agentic skill, designed for high-speed, local Automatic Speech Recognition (ASR) using the onnx-asr package.",
     "language": "Python",
     "stars": 0,
     "topics": [],
@@ -1502,6 +1598,7 @@
   {
     "name": "inertia-engine",
     "description": null,
+    "readme_excerpt": "Historical Weight (40%): How long has the related concept been mentioned in diaries?\n\nState Alignment (30%): Does the task match current energy/mood?\n\nEnvironment Feasibility (30%): Can the task be done in current environment?",
     "language": "Go",
     "stars": 0,
     "topics": [],
@@ -1522,6 +1619,7 @@
   {
     "name": "aptsus",
     "description": null,
+    "readme_excerpt": "A high-performance apartment search decision matrix and tracker built with React, Vite, and Tailwind CSS v4. Modularized for scalability and fully integrated with Gemini AI for smart listing extraction and scam detection.\n\nThe application is deployed to GitHub Pages: Live URL.",
     "language": "TypeScript",
     "stars": 0,
     "topics": [],
@@ -1542,6 +1640,7 @@
   {
     "name": "drive-index",
     "description": null,
+    "readme_excerpt": null,
     "language": "Python",
     "stars": 0,
     "topics": [],
@@ -1562,6 +1661,7 @@
   {
     "name": "astral-template",
     "description": null,
+    "readme_excerpt": null,
     "language": "Python",
     "stars": 0,
     "topics": [],
@@ -1582,6 +1682,7 @@
   {
     "name": "echo-desktop",
     "description": null,
+    "readme_excerpt": "This program provides real-time transcription of both system audio (e.g., Firefox, Zoom, Spotify) and your microphone using whisper.cpp. It implements advanced audio routing to ensure you can hear the audio while it is being transcribed without hearing a delayed echo of your own voice.\n\nIf the application is already running and playing audio, pass its name as an argument\n\nwhisper.cpp listens exclusively to the Mixer, while you listen to the Splitter. …",
     "language": "Shell",
     "stars": 0,
     "topics": [],
@@ -1602,6 +1703,7 @@
   {
     "name": "proving-ground-snowflake",
     "description": "Documentation and code for AI-Native Startup Sprint event",
+    "readme_excerpt": "Documentation and code for AI-Native Startup Sprint event",
     "language": null,
     "stars": 0,
     "topics": [],
@@ -1622,6 +1724,7 @@
   {
     "name": "ad-rem",
     "description": null,
+    "readme_excerpt": "This tool maps over a set of documents with a question, and reduces them to an answer.\n\nThis is a sort of brute-force LLM-based tool, not a sophisticated RAG/MCP system. Naive, one-shot inference has a role, however, in generating the kinds of meta-context that can improve RAG/MCP performance.\n\nIf you like this sort of thing, check out the infinitely more mature and useful llm tool. …",
     "language": "TypeScript",
     "stars": 0,
     "topics": [],
@@ -1642,6 +1745,7 @@
   {
     "name": "alan",
     "description": null,
+    "readme_excerpt": "Alan continuously captures screenshots and performs image recognition. The results of the image recognition are logged for further analysis.\n\n👋 Hey! Watch me code it in this 📺recorded livestream.",
     "language": "TypeScript",
     "stars": 0,
     "topics": [],
@@ -1662,6 +1766,7 @@
   {
     "name": "career-timeline",
     "description": "Generate a timeline of your career in SVG format from LinkedIn data",
+    "readme_excerpt": "A command-line tool that generates SVG timeline visualizations from LinkedIn career data using Vega-Lite.\n\nNote: You'll need to be logged into LinkedIn for this to work. The exact URL will contain your profile identifiers.\n\nThe tool expects a JSON file with LinkedIn profile data in the following structure",
     "language": "TypeScript",
     "stars": 0,
     "topics": [],
@@ -1682,6 +1787,7 @@
   {
     "name": "tts-server-dia-segmind-plugin",
     "description": "JS Plugin for jing332/tts-server-android which accommodates Segmind's dia TTS endpoint.",
+    "readme_excerpt": "The code within this repository is currently under construction. It is entirely untested and should be considered a work-in-progress. The features are not yet meaningfully implemented or validated.\n\nUse this code with caution. It is provided as-is for development and demonstration purposes only and is not suitable for production use.\n\nThis project aims to create a plugin for the jing332/tts-server-android application. The goal is to integrate the Segmind DIA text-to-speech (TTS) service. …",
     "language": "TypeScript",
     "stars": 2,
     "topics": [],
@@ -1702,6 +1808,7 @@
   {
     "name": "obsidian-glean-weaver",
     "description": "Obsidian.md plugin for reducing multiple notes to one single note which adheres to a user-defined template.",
+    "readme_excerpt": "Note: Watch me live-code this repo: YouTube Recording.\n\nThis is a plugin for Obsidian ( which—given a list of notes and a template to follow—reduces the notes to a new note based on the template.\n\n--- Note: The following is default text from the Template. …",
     "language": "TypeScript",
     "stars": 0,
     "topics": [],
@@ -1722,6 +1829,7 @@
   {
     "name": "anubis",
     "description": null,
+    "readme_excerpt": "A simple tool for iterating through one's TODOist tasks, weighing them against a) one another, and b) one's explicit values, goals, and priorities, and re-assigning their Todoist \"priority\" metadata to ensure that the cream rises to the top--before it curdles!\n\nanubis --context=path/to/file.txt --dry\n\nThis project was created using bun init in bun v1.2.15. Bun is a fast all-in-one JavaScript runtime.",
     "language": "TypeScript",
     "stars": 0,
     "topics": [],
@@ -1742,6 +1850,7 @@
   {
     "name": "fabric_patterns_completion",
     "description": null,
+    "readme_excerpt": "A BASH function for tab completing llm -t fabric:<TAB> with the patterns from danielmiessler/fabric. Works with the llm-fabric-patterns plugin.",
     "language": "Shell",
     "stars": 0,
     "topics": [],
@@ -1762,6 +1871,7 @@
   {
     "name": "unknown-threejs-project",
     "description": "Haven't figured this out, yet.",
+    "readme_excerpt": "The test framework is @benchristel/taste. For more information, see @benchristel/taste on NPM.\n\nTo disable the pre-commit style check, delete .husky/pre-commit.\n\nThis outputs files in the dist directory, which is symlinked to docs for easy deployment to GitHub Pages. …",
     "language": "JavaScript",
     "stars": 0,
     "topics": [],
@@ -1782,6 +1892,7 @@
   {
     "name": "calibridge",
     "description": null,
+    "readme_excerpt": null,
     "language": "TypeScript",
     "stars": 0,
     "topics": [],
@@ -1802,6 +1913,7 @@
   {
     "name": "sleep-calendar",
     "description": "Write your historical sleep data to your calendar.",
+    "readme_excerpt": "Copy sleep data over to calendar for observation.\n\nmake is used for dev tools, to decouple them from the specific NodeJS package manager being used.\n\nThe test framework is @benchristel/taste. For more information, see @benchristel/taste on NPM. …",
     "language": "JavaScript",
     "stars": 0,
     "topics": [],
@@ -1822,6 +1934,7 @@
   {
     "name": "diarized-tts",
     "description": "Generate multi-speaker audio files from a diarized transcript.",
+    "readme_excerpt": "Somewhat mature CLI in typescript.\n\nRuns the @benchristel/taste tests.\n\nCompiles the project into an executable. …",
     "language": "TypeScript",
     "stars": 0,
     "topics": [],
@@ -1842,6 +1955,7 @@
   {
     "name": "netllama",
     "description": "Listen to your GPU play Nethack.",
+    "readme_excerpt": "Somewhat mature CLI in typescript.\n\nRuns the @benchristel/taste tests.\n\nCompiles the project into an executable. …",
     "language": "TypeScript",
     "stars": 0,
     "topics": [],
@@ -1862,6 +1976,7 @@
   {
     "name": "projector-prep",
     "description": "Convert files to TSV for tensorflow projector",
+    "readme_excerpt": "Somewhat mature CLI in typescript.\n\nRuns the @benchristel/taste tests.\n\nCompiles the project into an executable. …",
     "language": "TypeScript",
     "stars": 0,
     "topics": [],
@@ -1882,6 +1997,7 @@
   {
     "name": "Typescript-CLI-Tool",
     "description": "Build a vaguely mature CLI in Typescript.",
+    "readme_excerpt": "Somewhat mature CLI in typescript.\n\nRuns the @benchristel/taste tests.\n\nCompiles the project into an executable. …",
     "language": "TypeScript",
     "stars": 0,
     "topics": [],
@@ -1902,6 +2018,7 @@
   {
     "name": "cpm",
     "description": "custom package manager",
+    "readme_excerpt": "Custom Package Manager\n\nGiven a package name, installs the package to node_modules, and adds it as a dev dependency to your package.json.\n\nInstalls all packages in package.json, and their entire tree of dependencies. …",
     "language": "TypeScript",
     "stars": 0,
     "topics": [],
@@ -1922,6 +2039,7 @@
   {
     "name": "karaoke-finder",
     "description": "Find songs you can sing",
+    "readme_excerpt": "The test framework is @benchristel/taste. For more information, see @benchristel/taste on NPM.\n\nThis outputs files in the dist directory, which is symlinked to docs for easy deployment to GitHub Pages.\n\nThis runs an HTTP server (via vite preview) and opens the built app in your browser. …",
     "language": "TypeScript",
     "stars": 0,
     "topics": [],
@@ -1942,6 +2060,7 @@
   {
     "name": "LLMMessageProcessor",
     "description": "an R tool designed for ingesting CSV files containing messages and processing each row using a Large Language Model (LLM)",
+    "readme_excerpt": "LLMMessageProcessor is an R tool designed for ingesting CSV files containing messages and processing each row using a Large Language Model (LLM) to generate responses or create embeddings. This tool provides functionality for data ingestion, LLM interaction, and output handling.\n\nBefore using LLMMessageProcessor, make sure to set up your LLM API credentials\n\nContributions to LLMMessageProcessor are welcome! Please refer to the contribution guidelines for more information. …",
     "language": "R",
     "stars": 0,
     "topics": [],
@@ -1962,6 +2081,7 @@
   {
     "name": "bizmodel",
     "description": "An Obsidian vault for documenting startup experimentation.",
+    "readme_excerpt": "This repository is a template for a combination Business Model Canvas and Customer Research Database.\n\nHypotheses represent components of a business model canvase which can be tested and disproven.\n\nPersonas are, at first, vague guesses at potentianlly interested market segments through interviews, research, and collection of evidence (pain & delight) they become [amalgamations of] real people.",
     "language": null,
     "stars": 7,
     "topics": [
@@ -1987,6 +2107,7 @@
   {
     "name": "synner",
     "description": "Fetch podcast metadata.",
+    "readme_excerpt": "Fetch podcast metadata.",
     "language": "TypeScript",
     "stars": 0,
     "topics": [],
@@ -2007,6 +2128,7 @@
   {
     "name": "condor",
     "description": "lightweight RAG experiment w/ ollama, qdrant, and llamaindex",
+    "readme_excerpt": null,
     "language": "TypeScript",
     "stars": 0,
     "topics": [],
@@ -2027,6 +2149,7 @@
   {
     "name": "vigil",
     "description": "Stay abreast of your email while remaining focused on your goals.",
+    "readme_excerpt": "While your head is down, nose to the grindstone, the world is not pausing outside your office. Vigil won't interrupt you--unless the news is a threat to your current goals, or presents.",
     "language": "JavaScript",
     "stars": 0,
     "topics": [],
@@ -2047,6 +2170,7 @@
   {
     "name": "strad",
     "description": "A website for viewing regional historical weather data as violin plots.",
+    "readme_excerpt": "The test framework is @benchristel/taste. For more information, see @benchristel/taste on NPM.\n\nThis outputs files in the dist directory, which is symlinked to docs for easy deployment to GitHub Pages.\n\nThis runs an HTTP server (via vite preview) and opens the built app in your browser. …",
     "language": "TypeScript",
     "stars": 0,
     "topics": [],
@@ -2067,6 +2191,7 @@
   {
     "name": "paragraph-consolidator",
     "description": "Consolidates HTML paragraphs",
+    "readme_excerpt": null,
     "language": "TypeScript",
     "stars": 0,
     "topics": [],
@@ -2087,6 +2212,7 @@
   {
     "name": "traveller-veteran",
     "description": "Generate the oldest surviving Traveller RPG character.",
+    "readme_excerpt": "A program which generates Traveller RPG characters iteratively, preserving the eldest surviving character.\n\nIt should display the eldest character while generating subsequent successors in the background (with some indication of progress).\n\nIn case mine isn't working, yet, here's pgorman's working generator.",
     "language": "TypeScript",
     "stars": 0,
     "topics": [],
@@ -2107,6 +2233,7 @@
   {
     "name": "stream_command",
     "description": "Using ffmpeg to stream cool-retro-term from xvfb",
+    "readme_excerpt": "The stream_command Bash function is designed to create a virtual X display, run a command, and stream the output to YouTube.\n\nThe function can be used by calling it with the required arguments\n\nFor example, to stream a cool-retro-term window running tmux with arguments a, you would run …",
     "language": "Shell",
     "stars": 0,
     "topics": [],
@@ -2127,6 +2254,7 @@
   {
     "name": "lair",
     "description": "Cool, retro-looking graphics dashboard reminiscent of a Bond villain's lair",
+    "readme_excerpt": "This is a cool, retro-looking terminal dashboard that displays the latest earthquakes on a world map, reminiscent of a Bond villain's lair. The earthquakes are color-coded based on their magnitude.",
     "language": "TypeScript",
     "stars": 0,
     "topics": [],
@@ -2147,6 +2275,7 @@
   {
     "name": "tiles",
     "description": "Web-based tiled map generator",
+    "readme_excerpt": "To smoketest your production build before deploying it, I recommend installing serve\n\nYou can then view your app at\n\nTo deploy your built app to GitHub Pages, go to the Pages tab of your repo's settings and change the directory to deploy from to /docs. …",
     "language": "TypeScript",
     "stars": 0,
     "topics": [],
@@ -2167,6 +2296,7 @@
   {
     "name": "twitter-json-parser",
     "description": "Modified borrowed narrow tool",
+    "readme_excerpt": "Original by Luhang Sun, this script parses JSON as returned by Twitter 2.0 API into DataFrames.",
     "language": "Python",
     "stars": 0,
     "topics": [],
@@ -2187,6 +2317,7 @@
   {
     "name": "polyhedrons",
     "description": null,
+    "readme_excerpt": "Vite + React Typescript + Three-Fiber & Drei",
     "language": "TypeScript",
     "stars": 0,
     "topics": [],
@@ -2207,6 +2338,7 @@
   {
     "name": "dunmanifestin-palettes",
     "description": "Thematic Palettes for Dunmanifestin Manifestations",
+    "readme_excerpt": "Swatch-lists for generating plausible phraseage using Dunmanifestin, e.g.\n\n--- From that which [verb] [subject] [verb] [subject],\n\n$ dunmanifestin -g ./sophistry gives us: That which overcomes tact cures enthusiasm. …",
     "language": null,
     "stars": 0,
     "topics": [],
@@ -2227,6 +2359,7 @@
   {
     "name": "canon",
     "description": null,
+    "readme_excerpt": null,
     "language": "Go",
     "stars": 0,
     "topics": [],
@@ -2247,6 +2380,7 @@
   {
     "name": "Dunmanifestin",
     "description": "A verisimilitude generator.",
+    "readme_excerpt": "Immeasurably inspired by RandListGen. Try it on some palettes of other genres, or write your own!\n\nHighlight proper nouns with: dunmanifestin | grcat ~/.grc/dun.conf\n\nTack on perl -lane 'printf \"%-30s%s\\n\", $F[1], \"=\" x $F[0]' for a histogram.",
     "language": "Ruby",
     "stars": 11,
     "topics": [],
@@ -2267,6 +2401,7 @@
   {
     "name": "twax",
     "description": "a module for taxonomizing twitter users",
+    "readme_excerpt": "A module for classifying twitter users by their last 100 tweets.\n\nALCHEMY_API_KEY, TWITTER_CONSUMER_KEY, TWITTER_CONSUMER_SECRET, TWITTER_ACCESS_TOKEN, TWITTER_ACCESS_TOKEN_SECRET\n\nDownload node at nodejs.org and install it, if you haven't already.",
     "language": "JavaScript",
     "stars": 0,
     "topics": [],
@@ -2287,6 +2422,7 @@
   {
     "name": "language-dunmanifestin-palette",
     "description": "Grammar package for dunmanifestin palettes to enable syntax highlighting.",
+    "readme_excerpt": "You can use this package to syntactically highlight dunmanifestin palettes.",
     "language": "CoffeeScript",
     "stars": 0,
     "topics": [],
@@ -2307,6 +2443,7 @@
   {
     "name": "tourney",
     "description": "A place to input scores and view leaderboards.",
+    "readme_excerpt": "This project was bootstrapped with Create React App.\n\nBelow you will find some information on how to perform common tasks. You can find the most recent version of this guide here.\n\nYou almost never need to update create-react-app itself: it delegates all the setup to react-scripts. …",
     "language": "JavaScript",
     "stars": 0,
     "topics": [],
@@ -2327,6 +2464,7 @@
   {
     "name": "repo-stats",
     "description": "Produces a single JSON object representing net deletions.",
+    "readme_excerpt": "produces a single JSON object representing net deletions, e.g.",
     "language": "Shell",
     "stars": 0,
     "topics": [],
@@ -2347,6 +2485,7 @@
   {
     "name": "druthers-redeux",
     "description": null,
+    "readme_excerpt": "React Static Boilerplate (RSB) is an opinionated boilerplate and tooling for creating modern stand-alone web applications (aka SPAs) for a serverless architecture. RSB significantly reduces cost by eliminating the need for servers such as EC2 instances because the entire site can be hosted directly from CDN (Firebase, GitHub Pages, Amazon S3, or other similar cloud storage). Sites built with RSB cab be fully functional with REST API or GraphQL calls to micro-services such as Amazon Lambda, Azure Functions, or dynamic Docker endpoints hosted on DigitalOcean. RSB demonstrates how to use …",
     "language": "JavaScript",
     "stars": 0,
     "topics": [],
@@ -2367,6 +2506,7 @@
   {
     "name": "sond-sim",
     "description": null,
+    "readme_excerpt": null,
     "language": "Java",
     "stars": 0,
     "topics": [],
@@ -2387,6 +2527,7 @@
   {
     "name": "polfacsim",
     "description": "A cutesy simulation of intraspecial competition, inspired by Dawkins' \"the Selfish Gene\".",
+    "readme_excerpt": "Run ./generation.sh to watch the colors go, or ruby build_pop.rb and 'ruby scram_strats.rb' to do a new.\n\nRun \"fight.rb\", and it will adjust the statuses of the tribes in \"tribes.txt\"",
     "language": "Ruby",
     "stars": 0,
     "topics": [],
@@ -2407,6 +2548,7 @@
   {
     "name": "twoop-api",
     "description": null,
+    "readme_excerpt": "Does nothing but pass calls to quavmo/twax.",
     "language": "JavaScript",
     "stars": 0,
     "topics": [],
@@ -2427,6 +2569,7 @@
   {
     "name": "sophistwee",
     "description": "A simple rack app for posting Dunmanifestin phrases to Twitter",
+    "readme_excerpt": "A simple rack app for posting Dunmanifestin phrases to Twitter. Check me out as @sophistwee.",
     "language": "Ruby",
     "stars": 0,
     "topics": [],
@@ -2447,6 +2590,7 @@
   {
     "name": "real-fake-product-generator",
     "description": "A Dunmanifestin palette for spoofing the Google Product Feed specification",
+    "readme_excerpt": "A Dunmanifestin palette for spoofing the Google Product Feed specification\n\nGoing off the Products Feed Specification, these are the details we've implemented",
     "language": "Ruby",
     "stars": 0,
     "topics": [],
@@ -2467,6 +2611,7 @@
   {
     "name": "spinning-world",
     "description": "A simulation of a world sans scarcity, resource extraction, reproduction, spatial dimensions or sentience. In ruby.",
+    "readme_excerpt": "It spins! But... will it blend?",
     "language": "Ruby",
     "stars": 0,
     "topics": [],
@@ -2487,6 +2632,7 @@
   {
     "name": "gamecard-layout-via-html-label-templates",
     "description": null,
+    "readme_excerpt": "NOTE: will rename this into something better perhaps eventually",
     "language": "HTML",
     "stars": 0,
     "topics": [],

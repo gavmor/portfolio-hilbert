@@ -25,15 +25,18 @@ these are the issue's own stated defaults:
 
 | Rule | Default | Opt-in |
 | --- | --- | --- |
-| Private repos | excluded, always | `overlay.repos[name].showPrivate = true` — then only the overlay's blurb is emitted, never the API description |
+| Private repos | excluded, always | `overlay.repos[name].showPrivate = true` — then only the overlay's blurb is emitted, never the API description **or the README excerpt** |
 | Forks | excluded | `--include-forks` |
 | Archived repos | included only when the overlay lists them | `--include-archived` |
 
 `data/repos.meta.json` records the counts each run actually skipped, so a reviewer can check the
-guarantee without re-deriving it. At the time of writing: fetched 298, of which 91 private, 82 forks
-(81 of them already excluded as private) and 2 archived. That leaves 126 public non-fork repos, minus
-the one archived repo inside them (`traced-harness`) → **125 emitted**. Verified against the raw
-`gh repo list` output: the emitted set is exactly public ∧ ¬fork ∧ ¬archived, with no duplicates.
+guarantee without re-deriving it. At the time of writing: fetched 298, of which 90 private, 82 forks
+(81 of them public, 1 already excluded as private) and 2 archived. That leaves 127 public non-fork
+repos, minus the one archived repo inside them (`traced-harness`) → **126 emitted**, 107 of them with
+a README excerpt. The other 19 are honest nulls: 16 repos have no README at all, 2 have an empty one,
+and 1 (`calibridge`) has a README that is nothing but a fenced CLI help dump — no prose to summarise.
+Verified against the raw `gh repo list` output: the emitted set is exactly public ∧ ¬fork ∧ ¬archived,
+with no duplicates.
 
 ## Record shape
 
@@ -41,6 +44,7 @@ the one archived repo inside them (`traced-harness`) → **125 emitted**. Verifi
 | --- | --- | --- |
 | `name` | string | repo name, the overlay's merge key |
 | `description` | string \| null | API description, replaced by the overlay blurb when curated |
+| `readme_excerpt` | string \| null | plain-text README summary for the panel; `null` when the repo has no usable prose, and **always `null` for private repos** (see below) |
 | `language` | string \| null | primary language |
 | `stars` | number | stargazers |
 | `topics` | string[] | sorted topic names |
@@ -58,6 +62,49 @@ the one archived repo inside them (`traced-harness`) → **125 emitted**. Verifi
 Recency-based values (`days since push`, colour stops) are deliberately **not** in the data file:
 they are a function of the build date and would make every refresh a noisy diff. Compute them at
 render time from `pushed_at`.
+
+## README excerpt
+
+Issue #1 asks the click panel for a README summary. `readme_excerpt` is that summary, produced at
+build time — the page never calls GitHub.
+
+**How it is fetched.** `gh api repos/gavmor/<name>/readme` (build time only, authenticated `gh`). The
+endpoint resolves whichever README the repo actually has (`README.md`, `README.rst`, …), which a
+`HEAD:README.md` guess would miss. The base64 body is decoded; a 404 means the repo has no README and
+yields `null`. The calls run eight at a time — `README_CONCURRENCY` overrides that — and a transient
+network failure is retried twice (`README_RETRIES`) before the build fails loudly. Results are keyed
+by repo name, so completion order cannot affect the output.
+
+**How it is reduced** (`scripts/readme_excerpt.mjs`, pure and unit-tested):
+
+1. Drop HTML comments and fenced code, then split into paragraph blocks on blank lines. An ATX or
+   setext heading starts a new block even when the author left the blank line out, so
+   `# title` glued to its intro does not take the intro with it.
+2. Skip anything that is not prose: headings, lists, tables, horizontal rules, HTML blocks, indented
+   code, caption lines under images, and lines whose prose is interleaved with raw HTML (`<p>`,
+   `<img>`, `<div>`). Blockquoted paragraphs are prose and are kept, minus the `>` markers and GitHub
+   alert labels. Markup that only *looks* like a tag — `fabric:<TAB>`, `<filename>`, `a < 75%` — is
+   kept as text, because it is text.
+3. Rewrite inline markdown: images and badges go entirely, links keep their text, inline code keeps
+   its content verbatim, entities (`&nbsp;`, `&amp;`) are decoded, and hard-wrapped lines are joined.
+4. Keep the first substantive paragraphs (at least three words each, which drops lone badges), up to
+   **3 paragraphs and 90 words**. A cut is marked with a single ` …` and nothing else. A paragraph
+   that is short and ends in `:` introduced a list or table the excerpt drops, so it is skipped when
+   real prose follows and has its colon trimmed when it is all there is; a paragraph that starts
+   lowercase — the tail of a sentence split by a code block — is skipped for the same reason.
+5. Paragraphs are separated by a blank line, so the renderer can size them (`\n\n`).
+
+`null` when the repo has no README, an empty one, or one with no prose in it. Determinism matters:
+the reducer is a pure function of the README text, so `pnpm data:check` fails only when the repos
+actually changed.
+
+**Private repos never get one.** A public README inside a private repo is still private data, so the
+rule that keeps a private repo's description out of the build covers the excerpt too: `withReadmes()`
+only ever attaches text to `visibility: "public"` records, `validate()` throws if a private record
+carries one, and `scripts/fetch_repos.test.mjs` asserts both.
+
+The panel side is specced in [design.md](design.md) §9: render the README section only when
+`readme_excerpt` is present, and link to the repo's README with `Read the README ↗`.
 
 ## Overlay
 

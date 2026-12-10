@@ -8,6 +8,7 @@
 //   4. Drop archived repos            (default; re-included only when the overlay lists them)
 //   5. Merge the hand-curated overlay by repo name.
 //   6. Sort by last push, newest first; ties broken by name. The curve order IS this order.
+//   7. Attach a plain-text README excerpt (`readme_excerpt`) for public repos only.
 //
 // Usage:
 //   node scripts/fetch_repos.mjs                  # write data/repos.json + data/repos.meta.json
@@ -17,10 +18,13 @@
 //
 // Needs the GitHub CLI (`gh`) authenticated as the owner: `gh auth login`.
 
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+
+import { excerptFromMarkdown, decodeReadme, countWords, MAX_WORDS } from './readme_excerpt.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OWNER = process.env.GITHUB_OWNER || 'gavmor';
@@ -78,6 +82,7 @@ export function normalizeRepo(raw) {
   return {
     name: raw.name,
     description: trimOrNull(raw.description),
+    readme_excerpt: null, // attached later by withReadmes(), public repos only
     language: raw.primaryLanguage?.name ?? null,
     stars: raw.stargazerCount ?? 0,
     topics,
@@ -168,6 +173,19 @@ export function validate(records) {
     if (record.visibility === 'private' && !record.curated) {
       throw new Error(`private repo without an overlay entry: ${record.name}`);
     }
+    // A private repo's README is not public data, curated tile or not.
+    if (record.visibility === 'private' && record.readme_excerpt != null) {
+      throw new Error(`private repo carries a README excerpt: ${record.name}`);
+    }
+    if (record.readme_excerpt != null) {
+      if (typeof record.readme_excerpt !== 'string' || record.readme_excerpt.trim() === '') {
+        throw new Error(`repo ${record.name} has an empty README excerpt`);
+      }
+      const words = countWords(record.readme_excerpt);
+      if (words > MAX_WORDS) {
+        throw new Error(`repo ${record.name} README excerpt is ${words} words (max ${MAX_WORDS})`);
+      }
+    }
     if (index > 0) {
       const previous = records[index - 1];
       const ordered =
@@ -182,6 +200,81 @@ export function validate(records) {
   return records;
 }
 
+// ------------------------------------------------------------------- readmes
+//
+// The click panel shows a README summary (issue #1). GitHub's REST readme
+// endpoint resolves whichever README the repo actually has, so it is the only
+// reliable way to fetch it; `gh` supplies the auth. Build time only — the page
+// itself stays a static file load.
+
+const README_CONCURRENCY = Number(process.env.README_CONCURRENCY || 8);
+const README_RETRIES = Number(process.env.README_RETRIES || 2);
+
+/** Network hiccups that are worth another attempt; a real failure is not. */
+const TRANSIENT =
+  /TLS handshake timeout|connection reset|error connecting|connection refused|dial tcp|no such host|i\/o timeout|unexpected EOF|net\/http|HTTP 50[234]|rate limit/i;
+
+const execFileAsync = promisify(execFile);
+
+/** `gh api repos/<owner>/<name>/readme` -> markdown text, or null when there is none. */
+async function fetchReadmeText(owner, name) {
+  const args = ['api', `repos/${owner}/${name}/readme`];
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      const { stdout } = await execFileAsync('gh', args, { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
+      return decodeReadme(JSON.parse(stdout));
+    } catch (error) {
+      const stderr = String(error.stderr || '').trim();
+      // 404 = the repo has no README. That is a null excerpt, not a failure.
+      if (/HTTP 404|Not Found/.test(stderr)) return null;
+      const message = stderr || String(error.message || '').trim();
+      if (attempt < README_RETRIES && TRANSIENT.test(message)) {
+        await new Promise((resolve) => setTimeout(resolve, 300 * (attempt + 1)));
+        continue;
+      }
+      throw new Error(`gh api repos/${owner}/${name}/readme failed: ${message}`);
+    }
+  }
+}
+
+/**
+ * Fetch the raw README text for each repo name, a few at a time.
+ * Results are keyed by name, so completion order cannot affect the output.
+ *
+ * @param {string[]} names
+ * @returns {Promise<Record<string, string|null>>}
+ */
+export async function fetchReadmes(names, owner = OWNER, concurrency = README_CONCURRENCY) {
+  const readmes = {};
+  let cursor = 0;
+  const worker = async () => {
+    while (cursor < names.length) {
+      const name = names[cursor];
+      cursor += 1;
+      readmes[name] = await fetchReadmeText(owner, name);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(concurrency, names.length) }, worker));
+  return readmes;
+}
+
+/**
+ * Attach `readme_excerpt` from a {name: markdown} map.
+ *
+ * Only public records ever receive text: a private repo's README is private
+ * data even when the file itself would be readable, and `showPrivate` opts a
+ * private repo in as a case-study tile, not as a source of public prose.
+ *
+ * @param {object[]} records  output of selectRepos()
+ * @param {Record<string, string|null>} readmes
+ */
+export function withReadmes(records, readmes = {}) {
+  return records.map((record) => {
+    if (record.visibility !== 'public') return { ...record, readme_excerpt: null };
+    return { ...record, readme_excerpt: excerptFromMarkdown(readmes[record.name]) };
+  });
+}
+
 // ------------------------------------------------------------------- plumbing
 
 function readJsonIfExists(path, fallback) {
@@ -193,7 +286,7 @@ function serialize(value) {
   return `${JSON.stringify(value, null, 2)}\n`;
 }
 
-function main(argv) {
+async function main(argv) {
   const includeForks = argv.includes('--include-forks');
   const includeArchived = argv.includes('--include-archived');
   const check = argv.includes('--check');
@@ -202,9 +295,13 @@ function main(argv) {
   const overlay = readJsonIfExists(overlayPath, { repos: {} });
   const rawRepos = fetchRepos();
 
-  const repos = validate(
-    selectRepos(rawRepos, { overlay, includeForks, includeArchived }),
+  // Readmes are fetched for public records only, so a private README is never
+  // even read, let alone written.
+  const selected = selectRepos(rawRepos, { overlay, includeForks, includeArchived });
+  const readmes = await fetchReadmes(
+    selected.filter((record) => record.visibility === 'public').map((record) => record.name),
   );
+  const repos = validate(withReadmes(selected, readmes));
 
   const counts = {
     fetched: rawRepos.length,
@@ -214,6 +311,8 @@ function main(argv) {
       (repo) => !repo.isPrivate && !repo.isFork && repo.isArchived && !includeArchived && !overlay.repos?.[repo.name],
     ).length,
     emitted: repos.length,
+    readme_excerpts: repos.filter((repo) => repo.readme_excerpt != null).length,
+    readmes_missing: repos.filter((repo) => repo.readme_excerpt == null).length,
   };
 
   const reposPath = join(ROOT, 'data', 'repos.json');
@@ -228,6 +327,8 @@ function main(argv) {
       forks: includeForks ? 'included' : 'excluded',
       archived: includeArchived ? 'included' : 'included only when the overlay lists the repo',
     },
+    readme_excerpt:
+      'first substantive README paragraphs, plain text, 90 words / 3 paragraphs max; public repos only',
     counts,
   });
 
@@ -237,7 +338,7 @@ function main(argv) {
       console.error('data/repos.json is stale — run `node scripts/fetch_repos.mjs`');
       process.exit(1);
     }
-    console.log(`data/repos.json is up to date (${repos.length} repos)`);
+    console.log(`data/repos.json is up to date (${repos.length} repos, ${counts.readme_excerpts} README excerpts)`);
     return;
   }
 
@@ -250,11 +351,15 @@ function main(argv) {
   console.log(
     `wrote data/repos.json: ${written.length} repos ` +
       `(fetched ${counts.fetched}, skipped ${counts.private_skipped} private, ` +
-      `${counts.forks_skipped} forks, ${counts.archived_skipped} archived)`,
+      `${counts.forks_skipped} forks, ${counts.archived_skipped} archived), ` +
+      `${written.filter((repo) => repo.readme_excerpt != null).length} with a README excerpt`,
   );
   console.log(`wrote data/repos.meta.json`);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  main(process.argv.slice(2));
+  main(process.argv.slice(2)).catch((error) => {
+    console.error(error.message);
+    process.exit(1);
+  });
 }
