@@ -17,9 +17,13 @@
  *   tokens.css                     <- docs/design-tokens.css (single source)
  *   src/{app.mjs,app.css,derive.mjs}
  *   lib/hilbert-layout.mjs         <- the tested layout module, unchanged
- *   vendor/hilbert-curve.esm.js    <- the ES build the import map points at
+ *   vendor/d3-hierarchy.js         <- the ES build the import map points at
  *   data/{repos.json,repos.meta.json}
  *   .nojekyll
+ *
+ * The vendored copy is not in git: it is copied out of node_modules on every
+ * build, and the VENDORED table below records the exact release it comes from
+ * (version + tarball URL) so a file in dist/ can be traced to its tarball.
  */
 
 import { cp, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
@@ -33,6 +37,40 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const dist = join(root, 'dist');
 const rel = (path) => path.slice(root.length).replaceAll('\\', '/');
 
+/**
+ * The runtime dependencies the page imports by bare specifier.
+ *
+ * The page's import map points each specifier at `vendor/<name>`, and this
+ * table is what that file is: the package's ESM build, copied byte for byte out
+ * of node_modules — never the UMD/CJS one, which the browser's import map
+ * cannot use. `version` is checked against the installed package on every
+ * build, so an unreviewed upgrade cannot reach the artifact silently.
+ *
+ * Provenance, for the vendored copies:
+ *   d3-hierarchy 3.1.3
+ *     https://registry.npmjs.org/d3-hierarchy/-/d3-hierarchy-3.1.3.tgz
+ *     ESM bundle: node_modules/d3-hierarchy/dist/d3-hierarchy.mjs
+ *   hilbert-curve 2.0.5  (transitory: lib/hilbert-layout.mjs still imports it)
+ *     https://registry.npmjs.org/hilbert-curve/-/hilbert-curve-2.0.5.tgz
+ *     ESM bundle: node_modules/hilbert-curve/dist/hilbert-curve.esm.js
+ */
+const VENDORED = [
+  {
+    specifier: 'd3-hierarchy',
+    version: '3.1.3',
+    from: 'node_modules/d3-hierarchy/dist/d3-hierarchy.mjs',
+    to: 'vendor/d3-hierarchy.js',
+    source: 'https://registry.npmjs.org/d3-hierarchy/-/d3-hierarchy-3.1.3.tgz',
+  },
+  {
+    specifier: 'hilbert-curve',
+    version: '2.0.5',
+    from: 'node_modules/hilbert-curve/dist/hilbert-curve.esm.js',
+    to: 'vendor/hilbert-curve.esm.js',
+    source: 'https://registry.npmjs.org/hilbert-curve/-/hilbert-curve-2.0.5.tgz',
+  },
+];
+
 /** Copy a file or directory into dist, creating parents. */
 async function copy(from, to = from) {
   const target = join(dist, to);
@@ -43,6 +81,23 @@ async function copy(from, to = from) {
 async function sizeOf(path) {
   const info = await stat(path);
   return info.size;
+}
+
+/**
+ * Copy each vendored dependency into dist/, refusing a version that drifted
+ * from the one this table records.
+ */
+async function vendorDependencies() {
+  for (const dependency of VENDORED) {
+    const manifestPath = join(root, 'node_modules', dependency.specifier, 'package.json');
+    const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+    if (manifest.version !== dependency.version) {
+      throw new Error(
+        `build: node_modules/${dependency.specifier} is ${manifest.version}, but vendor/ records ${dependency.version} (${dependency.source}) — reinstall the pinned version or update VENDORED deliberately`,
+      );
+    }
+    await copy(dependency.from, dependency.to);
+  }
 }
 
 async function main() {
@@ -67,14 +122,20 @@ async function main() {
   await rm(dist, { recursive: true, force: true });
   await mkdir(dist, { recursive: true });
 
-  // 3. Copy the page, styles, modules, data and the vendored dependency.
+  // 3. Copy the page, styles, modules, data and the vendored dependencies.
   await copy('index.html');
   await copy('src');
   await copy('lib/hilbert-layout.mjs');
   await copy('data/repos.json');
   if (meta) await copy('data/repos.meta.json');
   await copy('docs/design-tokens.css', 'tokens.css');
-  await copy('node_modules/hilbert-curve/dist/hilbert-curve.esm.js', 'vendor/hilbert-curve.esm.js');
+  try {
+    await vendorDependencies();
+  } catch (error) {
+    console.error(error.message);
+    process.exitCode = 1;
+    return;
+  }
   await writeFile(join(dist, '.nojekyll'), '');
 
   // 4. Report what was assembled.
@@ -85,7 +146,7 @@ async function main() {
     'src/app.css',
     'src/derive.mjs',
     'lib/hilbert-layout.mjs',
-    'vendor/hilbert-curve.esm.js',
+    ...VENDORED.map((dependency) => dependency.to),
     'data/repos.json',
   ];
   let total = 0;

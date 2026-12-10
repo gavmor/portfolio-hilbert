@@ -38,7 +38,7 @@ export const REQUIRED = [
   'src/app.css',
   'src/derive.mjs',
   'lib/hilbert-layout.mjs',
-  'vendor/hilbert-curve.esm.js',
+  'vendor/d3-hierarchy.js',
   'data/repos.json',
   '.nojekyll',
 ];
