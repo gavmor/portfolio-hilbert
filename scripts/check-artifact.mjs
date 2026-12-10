@@ -37,7 +37,7 @@ export const REQUIRED = [
   'src/app.mjs',
   'src/app.css',
   'src/derive.mjs',
-  'lib/hilbert-layout.mjs',
+  'lib/treemap-layout.mjs',
   'vendor/d3-hierarchy.js',
   'data/repos.json',
   '.nojekyll',

@@ -9,7 +9,8 @@
   Not the production page: the real build loads data/repos.json (125 records, order 4).
   This mock embeds a 24-record sample (order 3) from the committed data so it opens from the
   file system, and it re-implements the Hilbert index in ~20 lines for illustration only —
-  the production page must use lib/hilbert-layout.mjs (layoutItems / curveCells) instead.
+  the production page no longer draws a curve: it lays tiles out with
+  lib/treemap-layout.mjs (layoutItems), a squarified treemap (docs/treemap-spike.md).
 -->
 <link rel="stylesheet" href="design-tokens.css">
 <style>
