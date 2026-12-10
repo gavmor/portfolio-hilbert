@@ -33,7 +33,9 @@ import { fileURLToPath } from 'node:url';
 import { validateSiteData } from './validate-data.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
+
 const dist = join(root, 'dist');
+
 const rel = (path) => path.slice(root.length).replaceAll('\\', '/');
 
 /**
@@ -50,7 +52,7 @@ const rel = (path) => path.slice(root.length).replaceAll('\\', '/');
  *     https://registry.npmjs.org/d3-hierarchy/-/d3-hierarchy-3.1.3.tgz
  *     ESM bundle: node_modules/d3-hierarchy/dist/d3-hierarchy.mjs
  */
-const VENDORED = [
+export const VENDORED = [
   {
     specifier: 'd3-hierarchy',
     version: '3.1.3',
@@ -150,4 +152,4 @@ async function main() {
   for (const file of files) console.log(`  ${rel(join(dist, file))}`);
 }
 
-await main();
+if (process.argv[1] === fileURLToPath(import.meta.url)) await main();
