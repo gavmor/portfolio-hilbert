@@ -26,10 +26,14 @@
   --cell-4: #79a488;
   --cell-5: #b0bcaa;
 
-  /* Recency bands — monogram ink, paired with the fills above */
+  /* Recency bands — monogram ink, paired with the fills above.
+   * Ink follows the fill's luminance: light bands 4–5 and dark bands 1–3 take ink, light bands 1–2 and
+   * dark band 5 take paper, and the two mid-tone fills (light band 3, dark band 4) take the shade ink
+   * #080f0b — on those, paper and ink both fall under 4.5:1, so a deeper value is the only way to keep
+   * the monogram text at AA. Every pair is measured by test/tokens-contrast.test.mjs. */
   --cell-ink-1: #faf9f5;
   --cell-ink-2: #faf9f5;
-  --cell-ink-3: #faf9f5;
+  --cell-ink-3: #080f0b;
   --cell-ink-4: #1b201d;
   --cell-ink-5: #1b201d;
 
@@ -116,7 +120,7 @@
     --cell-ink-1: #1b201d;
     --cell-ink-2: #1b201d;
     --cell-ink-3: #1b201d;
-    --cell-ink-4: #faf9f5;
+    --cell-ink-4: #080f0b;
     --cell-ink-5: #faf9f5;
 
     --cell-empty: #242b26;
