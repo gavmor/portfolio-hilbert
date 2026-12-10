@@ -1,29 +1,45 @@
 /**
  * The portfolio page (gavmor/portfolio-hilbert#1).
  *
- * Loads the generated `data/repos.json`, lays the records out along a Hilbert
- * curve with `lib/hilbert-layout.mjs`, and implements the interactions,
- * accessibility model and responsive behaviour specified in `docs/design.md`.
+ * Loads the generated `data/repos.json`, lays the records out as a
+ * recency-weighted squarified treemap with `lib/treemap-layout.mjs`, and
+ * implements the interactions, accessibility model and responsive behaviour
+ * specified in `docs/design.md`.
+ *
+ * Tiles are variable: the layout hands back `{ item, index, x, y, w, h }` per
+ * project and this file never assumes a uniform cell. Placement, the monogram
+ * threshold, the font size and the touch-target fallback all read the cell's
+ * own `w`/`h`. Nothing is drawn behind the tiles — no curve, no lattice, no
+ * empty cells; the stage is a plain positioned container.
  *
  * No framework, no bundler, no runtime GitHub calls: one JSON file, three
- * system font stacks, and the curve geometry delegated to `hilbert-curve`
- * through the layout module.
+ * system font stacks, and the geometry delegated to `d3-hierarchy` through the
+ * layout module.
  */
 
-import { layoutItems, curveCells } from '../lib/hilbert-layout.mjs';
+import { layoutItems } from '../lib/treemap-layout.mjs';
 import { toProjects, bandCounts, relDate, absDate, formatSize, BAND_LABELS } from './derive.mjs';
 
 const DATA_URL = './data/repos.json';
 const META_URL = './data/repos.meta.json';
 const GAP = 4;                    // §4: 4px gutter, the module's `gap`
-const SKELETON_ORDER = 4;         // §12: the skeleton is a 16×16 lattice
 const SINGLE_CANVAS_MAX = 240;    // §12: a one-project page is a 240px tile
 const TOOLTIP_DELAY = 120;        // §8
 const SHEET_DRAG_DISMISS = 96;    // §9
 
+/* Per-tile type: the layout decides how big a cell is, these decide what fits
+ * in it. Every one of them is a function of the cell's shorter side (or its
+ * area), never of a global tile size. */
+const MONOGRAM_MIN_SIDE = 34;     // px: below this a letter crowds the tile
+const MONOGRAM_MIN_AREA = 1400;   // px²: a long thin strip gets no monogram either
+const FONT_SCALE = 0.22;          // monogram size relative to the shorter side
+const FONT_MIN = 11;              // px: keeps the glyph legible on the smallest tile that shows one
+const FONT_MAX = 18;              // px: beyond this the letter dominates the colour
+const SMALL_TILE_SIDE = 26;       // px: tiny tiles get the 2px radius
+const TOOLTIP_MIN_SIDE = 28;      // px: no hover tooltip over a tile too small to aim at
+
 const el = {
   stage: document.getElementById('stage'),
-  svg: document.getElementById('svg'),
   shimmer: document.getElementById('shimmer'),
   grid: document.getElementById('grid'),
   legend: document.getElementById('legend'),
@@ -60,14 +76,14 @@ const state = {
   status: 'loading',    // loading | ready | empty | error
   projects: [],
   meta: null,
-  layout: null,
+  cells: [],            // per-project { item, index, x, y, w, h } from the layout
+  canvasWidth: 0,       // the width the current cells were laid out for
   tiles: [],            // { li, button } per project index
   rows: [],             // list-row buttons per project index
   cursor: 0,            // roving tabindex position
   selected: null,       // index of the project shown in the panel
   opener: null,         // element focus returns to when the panel closes
   view: 'tiles',
-  tileSize: 0,
   openedAt: 0,          // guards against the ghost click that follows a tap
 };
 
@@ -75,11 +91,8 @@ const state = {
 
 const round = (value) => Number(value.toFixed(3));
 
-function svgNode(tag, attributes) {
-  const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
-  for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, String(value));
-  return node;
-}
+/** A cell's shorter side: the measure that decides whether text fits in it. */
+const shorterSide = (cell) => Math.min(cell.w, cell.h);
 
 function node(tag, className, text) {
   const element = document.createElement(tag);
@@ -110,40 +123,10 @@ function canvasWidth() {
   return state.projects.length === 1 ? Math.min(width, SINGLE_CANVAS_MAX) : width;
 }
 
-/**
- * Draw the curve and the cells that hold no project: the tail of the curve,
- * outlined, per §4.1 / §4.2. The skeleton variant fills them instead (§12).
- */
-function drawCanvas({ order, width, size, gap, filled, skeleton = false }) {
-  const cells = curveCells(order);
-  const pitch = size + gap;
-  const fragment = document.createDocumentFragment();
-
-  const centres = cells.map((cell) => `${round(cell.x * pitch + size / 2)} ${round(cell.y * pitch + size / 2)}`);
-  const d = centres.map((point, index) => `${index === 0 ? 'M' : 'L'}${point}`).join(' ');
-  fragment.appendChild(svgNode('path', { d, class: 'curve-line' }));
-
-  for (const cell of cells.slice(filled)) {
-    fragment.appendChild(svgNode('rect', {
-      x: round(cell.x * pitch),
-      y: round(cell.y * pitch),
-      width: round(size),
-      height: round(size),
-      rx: 2,
-      class: skeleton ? 'skeleton-cell' : 'empty-cell',
-    }));
-  }
-
-  el.svg.setAttribute('viewBox', `0 0 ${round(width)} ${round(width)}`);
-  el.svg.replaceChildren(fragment);
-}
-
-function drawSkeleton() {
-  const width = canvasWidth();
-  if (!width) return;
-  const side = 2 ** SKELETON_ORDER;
-  const size = (width - GAP * (side - 1)) / side;
-  drawCanvas({ order: SKELETON_ORDER, width, size, gap: GAP, filled: 0, skeleton: true });
+/** Lay the data out again for the current stage size; returns the cells. */
+function composeCells(width) {
+  // The stage is square (aspect-ratio: 1/1), so the canvas is width × width.
+  return layoutItems(state.projects, { width, height: width, gap: GAP });
 }
 
 /* ---------- rendering ---------- */
@@ -152,14 +135,8 @@ function renderAll() {
   const width = canvasWidth();
   if (!width) return;
 
-  state.layout = layoutItems(state.projects, { width, gap: GAP });
-  drawCanvas({
-    order: state.layout.order,
-    width: state.layout.width,
-    size: state.layout.size,
-    gap: state.layout.gap,
-    filled: state.projects.length,
-  });
+  state.canvasWidth = width;
+  state.cells = composeCells(width);
 
   buildTiles();
   paintGeometry();
@@ -173,14 +150,8 @@ function relayout() {
   const width = canvasWidth();
   if (!width || !state.projects.length) return;
 
-  state.layout = layoutItems(state.projects, { width, gap: GAP });
-  drawCanvas({
-    order: state.layout.order,
-    width: state.layout.width,
-    size: state.layout.size,
-    gap: state.layout.gap,
-    filled: state.projects.length,
-  });
+  state.canvasWidth = width;
+  state.cells = composeCells(width);
   paintGeometry();
 }
 
@@ -211,37 +182,41 @@ function buildTiles() {
   el.grid.hidden = false;
 }
 
+/**
+ * Position and style every tile from its own cell.
+ *
+ * One pass, so a resize repaints geometry without touching the DOM structure:
+ * the `<li>` is placed and sized from `cell.x/y/w/h`, and the button's radius,
+ * font size and optional monogram are derived from the same cell. A tile that
+ * shrinks below the thresholds gives its monogram back, so nothing has to be
+ * rebuilt when the phone layout produces 10px cells.
+ */
 function paintGeometry() {
-  const { cells, size } = state.layout;
-  const showMonogram = size >= 44;
-  const radius = size < 26 ? '2px' : 'var(--radius-tile)';
-  const fontSize = `${round(Math.min(13, Math.max(10, size * 0.23)))}px`;
+  state.cells.forEach((cell, index) => {
+    const { li, button } = state.tiles[index];
+    const side = shorterSide(cell);
+    const area = cell.w * cell.h;
 
-  state.tileSize = size;
+    li.style.left = `${round(cell.x)}px`;
+    li.style.top = `${round(cell.y)}px`;
+    li.style.width = `${round(cell.w)}px`;
+    li.style.height = `${round(cell.h)}px`;
 
-  for (const { li, button } of state.tiles) {
-    const cell = cells[Number(button.dataset.index)];
-    const left = round(cell.x);
-    const top = round(cell.y);
-    const side = round(size);
+    button.style.borderRadius = side < SMALL_TILE_SIDE ? '2px' : 'var(--radius-tile)';
+    button.style.fontSize = `${round(Math.min(FONT_MAX, Math.max(FONT_MIN, side * FONT_SCALE)))}px`;
 
-    li.style.left = `${left}px`;
-    li.style.top = `${top}px`;
-    li.style.width = `${side}px`;
-    li.style.height = `${side}px`;
-
-    button.style.borderRadius = radius;
-    button.style.fontSize = fontSize;
-
+    const wantsMonogram = side >= MONOGRAM_MIN_SIDE && area >= MONOGRAM_MIN_AREA;
     const monogram = button.firstElementChild;
-    if (showMonogram && !monogram) {
-      const span = node('span', 'monogram', button.getAttribute('aria-label').charAt(0).toUpperCase());
+
+    if (wantsMonogram && !monogram) {
+      const project = state.projects[index];
+      const span = node('span', 'monogram', project.name.charAt(0).toUpperCase());
       span.setAttribute('aria-hidden', 'true');
       button.appendChild(span);
-    } else if (!showMonogram && monogram) {
+    } else if (!wantsMonogram && monogram) {
       monogram.remove();
     }
-  }
+  });
 }
 
 function buildList() {
@@ -323,7 +298,6 @@ function showLoading() {
   el.toggle.hidden = true;
   el.state.hidden = true;
   setStatus('Loading projects…');
-  drawSkeleton();
 }
 
 function showReady() {
@@ -441,7 +415,9 @@ function hideTooltip() {
 el.grid.addEventListener('pointerover', (event) => {
   if (event.pointerType !== 'mouse' || !finePointer.matches) return;
   const button = event.target.closest('.tile');
-  if (!button || state.tileSize < 28) return;
+  if (!button || !state.cells.length) return;
+  // §8: a tile too small to aim at gets no tooltip either.
+  if (shorterSide(state.cells[Number(button.dataset.index)]) < TOOLTIP_MIN_SIDE) return;
   clearTimeout(tooltipTimer);
   tooltipTimer = setTimeout(() => showTooltip(button), TOOLTIP_DELAY);
 });
@@ -683,22 +659,23 @@ function moveCursor(index) {
   }
 }
 
-/* A tap that misses a 16px tile is resolved to the nearest cell centre, so no
- * tap is ever a dead zone (§11.1). Mouse users get the tile they clicked. */
+/* A tap that misses a small tile is resolved to the nearest cell centre, so no
+ * tap is ever a dead zone (§11.1). The centres are the cells' own centres —
+ * `x + w/2, y + h/2` — because the cells are no longer all the same size.
+ * Mouse users get the tile they clicked. */
 let coarseHandledAt = 0;
 
 el.stage.addEventListener('pointerup', (event) => {
-  if (finePointer.matches || state.status !== 'ready' || !state.layout) return;
+  if (finePointer.matches || state.status !== 'ready' || !state.cells.length) return;
   const rect = el.stage.getBoundingClientRect();
   const px = event.clientX - rect.left;
   const py = event.clientY - rect.top;
-  const { cells, size } = state.layout;
 
   let best = 0;
   let bestDistance = Infinity;
-  cells.forEach((cell, index) => {
-    const dx = cell.x + size / 2 - px;
-    const dy = cell.y + size / 2 - py;
+  state.cells.forEach((cell, index) => {
+    const dx = cell.x + cell.w / 2 - px;
+    const dy = cell.y + cell.h / 2 - py;
     const distance = dx * dx + dy * dy;
     if (distance < bestDistance) {
       bestDistance = distance;
@@ -797,7 +774,7 @@ const observer = new ResizeObserver(() => {
   if (state.status !== 'ready' || state.view !== 'tiles') return;
   cancelAnimationFrame(resizeFrame);
   resizeFrame = requestAnimationFrame(() => {
-    if (state.layout && Math.abs(state.layout.width - canvasWidth()) < 1) return;
+    if (state.canvasWidth && Math.abs(state.canvasWidth - canvasWidth()) < 1) return;
     relayout();
   });
 });

@@ -86,7 +86,7 @@ h1 {
   font: var(--text-md) / 1.6 var(--font-serif);
 }
 
-/* ---------- the curve canvas (§4) ---------- */
+/* ---------- the stage (§4) ---------- */
 
 .stage {
   position: relative;
@@ -103,23 +103,14 @@ h1 {
   .stage.is-single { width: min(100%, 240px); }
 }
 
-.curve-canvas {
-  position: absolute; inset: 0; width: 100%; height: 100%;
-  z-index: var(--z-canvas); overflow: visible;
-}
-.curve-line {
-  fill: none; stroke: var(--curve); stroke-width: 1.25;
-  stroke-linejoin: round; stroke-linecap: round;
-  vector-effect: non-scaling-stroke;
-}
-.empty-cell { fill: none; stroke: var(--empty-edge); stroke-width: 1; }
-.skeleton-cell { fill: var(--cell-empty); }
-
-.curve {
+/* The tiles fill the stage exactly: the layout module hands back each cell's
+ * x/y/w/h and the renderer positions one <li> per project at that rectangle.
+ * Nothing is drawn behind them — no curve, no lattice, no empty cells. */
+.tiles {
   list-style: none; margin: 0; padding: 0;
   position: absolute; inset: 0; z-index: var(--z-tile);
 }
-.curve > li { position: absolute; margin: 0; }
+.tiles > li { position: absolute; margin: 0; }
 
 .tile {
   appearance: none; border: 0; padding: 0; margin: 0; width: 100%; height: 100%;
@@ -151,7 +142,8 @@ h1 {
   outline: none;
 }
 
-/* loading skeleton (§12): the lattice itself, honest about "cells exist, data hasn't arrived" */
+/* loading (§12): a plain sweep over the reserved canvas box, so nothing shifts
+ * when the data lands. The tiles have no shape yet, so nothing pretends to. */
 .shimmer {
   position: absolute; inset: 0; z-index: var(--z-canvas);
   pointer-events: none; opacity: 0; transition: opacity var(--dur-base) var(--ease-out);
