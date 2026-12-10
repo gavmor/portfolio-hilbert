@@ -54,7 +54,7 @@ const rel = (path) => path.slice(root.length).replaceAll('\\', '/');
  *     https://registry.npmjs.org/hilbert-curve/-/hilbert-curve-2.0.5.tgz
  *     ESM bundle: node_modules/hilbert-curve/dist/hilbert-curve.esm.js
  */
-const VENDORED = [
+export const VENDORED = [
   {
     specifier: 'd3-hierarchy',
     version: '3.1.3',
@@ -161,4 +161,4 @@ async function main() {
   for (const file of files) console.log(`  ${rel(join(dist, file))}`);
 }
 
-await main();
+if (process.argv[1] === fileURLToPath(import.meta.url)) await main();
