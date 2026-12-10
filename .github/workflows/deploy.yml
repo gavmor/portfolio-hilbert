@@ -129,3 +129,5 @@ jobs:
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v5
+
+# Pull requests run the first two jobs and stop before publishing.
