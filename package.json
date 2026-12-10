@@ -9,6 +9,7 @@
     "data:check": "node scripts/fetch_repos.mjs --check",
     "build": "node scripts/fetch_repos.mjs && node scripts/build.mjs",
     "build:site": "node scripts/build.mjs",
+    "artifact:check": "node scripts/check-artifact.mjs",
     "serve": "node scripts/serve.mjs",
     "start": "node scripts/serve.mjs",
     "test": "node --test test/ scripts/",

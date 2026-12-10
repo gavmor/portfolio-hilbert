@@ -1,0 +1,131 @@
+name: Deploy to GitHub Pages
+
+# Issue #1: "Static site deployed to GitHub Pages (Gavin's standing rule: merge
+# to main and deploy once green)."
+#
+#   build   install from the lockfile, run the unit suite (Hilbert geometry,
+#           derivations, data rules, build gate), assemble dist/ from the
+#           committed data, then prove the artifact carries no private repo, no
+#           fork and no credential.
+#   browser Playwright against dist/ served the way GitHub Pages serves it.
+#   deploy  publish the artifact, on main only, after both jobs are green.
+#
+# The data file is built from git, not fetched here: `pnpm build` shells out to
+# an authenticated `gh`, and a workflow's GITHUB_TOKEN can only see its own
+# repository — it cannot enumerate @gavmor's repos. So refreshing the data is
+# `pnpm build`, commit, push (README, "Deploying"). The site is therefore always
+# built from exactly the data that is in the repo.
+#
+# No secrets are used or needed. Everything below runs on the permissions
+# GitHub issues automatically.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deployment at a time; let a running deploy finish rather than cancelling
+# it half-published.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Unit tests and site build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          # Pinned: the lockfile is v9 and `--frozen-lockfile` is only a real
+          # gate if the pnpm doing the install is the one that wrote it.
+          version: 12.19.0
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Unit tests
+        run: pnpm test
+
+      - name: Assemble dist/ from the committed data
+        run: pnpm build:site
+
+      - name: Prove the artifact publishes no private repo, fork or credential
+        run: pnpm artifact:check
+
+      - name: Upload the Pages artifact
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+          # dist/ ships .nojekyll; the action drops dotfiles by default.
+          include-hidden-files: true
+
+  browser:
+    name: Browser verification (Playwright)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 12.19.0
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Chromium and WebKit
+        run: pnpm exec playwright install --with-deps chromium webkit
+
+      - name: Assemble dist/
+        run: pnpm build:site
+
+      - name: Playwright suite (desktop 1280px + iPhone 13)
+        run: pnpm test:e2e
+
+      - name: Keep the report when it fails
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+
+  deploy:
+    name: Publish to GitHub Pages
+    needs: [build, browser]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v5
