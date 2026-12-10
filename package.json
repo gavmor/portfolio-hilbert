@@ -7,9 +7,17 @@
   "scripts": {
     "data": "node scripts/fetch_repos.mjs",
     "data:check": "node scripts/fetch_repos.mjs --check",
-    "test": "node --test"
+    "build": "node scripts/fetch_repos.mjs && node scripts/build.mjs",
+    "build:site": "node scripts/build.mjs",
+    "serve": "node scripts/serve.mjs",
+    "start": "node scripts/serve.mjs",
+    "test": "node --test test/ scripts/",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "hilbert-curve": "2.0.5"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1"
   }
 }

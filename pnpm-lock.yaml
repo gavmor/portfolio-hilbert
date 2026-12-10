@@ -11,11 +11,20 @@ importers:
       hilbert-curve:
         specifier: 2.0.5
         version: 2.0.5
+    devDependencies:
+      '@playwright/test':
+        specifier: 1.65.1
+        version: 1.65.1
 
 packages:
 
   '@mhyfritz/bin-data@0.0.3':
     resolution: {integrity: sha512-HV1cSxACr+F9fu8hx/B6AArDWywV84gqJCGl3zwdjujxzATg40QZ/OSbHih9h+kM168+adD7SQAoaGRZHh7cQQ==}
+
+  '@playwright/test@1.65.1':
+    resolution: {integrity: sha512-y+NCIRm2LvY4slUVWvGh1nujJ8RF/hEisIsq2mtUPgdQC4L701bq5hZGMhrpeXjACvwvO9tj5dJqhvM6TP9lbw==}
+    engines: {node: '>=20'}
+    hasBin: true
 
   d3-array@2.12.1:
     resolution: {integrity: sha512-B0ErZK/66mHtEsR1TkPEEkwdy+WDesimkM5gpZr5Dsg54BiTA5RXtYW5qTLIAcekaS9xfZrzBLF/OAkB3Qn1YQ==}
@@ -26,11 +35,25 @@ packages:
   internmap@1.0.1:
     resolution: {integrity: sha512-lDB5YccMydFBtasVtxnZ3MRBHuaoE8GKsppq+EchKL2U4nK/DmEpPHNH8MZe5HkMtpSiTSOZwfN0tzYjO/lJEw==}
 
+  playwright-core@1.65.1:
+    resolution: {integrity: sha512-hqPpz7blSMPxWVdoeE1yiBSzXsKiVOd2k+kjCvmUywD2GPO2Dd9HfcWnq9NN0GHbNZDFgZ9JfBFr+X5/BLo0qw==}
+    engines: {node: '>=20'}
+    hasBin: true
+
+  playwright@1.65.1:
+    resolution: {integrity: sha512-vJ1FuoOrNwOKHUIVEvSt3jT1L+wjjDpwhwIstKtfvTh8XIG4FG4bIFuvNdMxi81LGfAhUgUZleVFaOLY4RIUUw==}
+    engines: {node: '>=20'}
+    hasBin: true
+
 snapshots:
 
   '@mhyfritz/bin-data@0.0.3':
     dependencies:
       d3-array: 2.12.1
+
+  '@playwright/test@1.65.1':
+    dependencies:
+      playwright: 1.65.1
 
   d3-array@2.12.1:
     dependencies:
@@ -41,3 +64,9 @@ snapshots:
       '@mhyfritz/bin-data': 0.0.3
 
   internmap@1.0.1: {}
+
+  playwright-core@1.65.1: {}
+
+  playwright@1.65.1:
+    dependencies:
+      playwright-core: 1.65.1

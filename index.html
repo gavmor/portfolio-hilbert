@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Projects — Gavin Morgan</title>
+<meta name="description" content="Every public repo I own, newest first, on one Hilbert curve. Colour is how long since I last pushed.">
+<meta name="color-scheme" content="light dark">
+<link rel="stylesheet" href="./tokens.css">
+<link rel="stylesheet" href="./src/app.css">
+<script type="importmap">
+  { "imports": { "hilbert-curve": "./vendor/hilbert-curve.esm.js" } }
+</script>
+<script type="module" src="./src/app.mjs"></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to projects</a>
+
+<header class="site-head wrap">
+  <a class="wordmark" id="wordmark" href="https://gavmor.com/">Gavin Morgan</a>
+  <nav class="site-nav" aria-label="Site">
+    <a href="https://gavmor.com/blog/">blog</a>
+    <a href="./" aria-current="page">projects</a>
+    <a href="https://github.com/gavmor">github</a>
+  </nav>
+  <div class="toggle" role="group" aria-label="View" id="toggle" hidden>
+    <button type="button" id="view-tiles" aria-pressed="true">Tiles</button>
+    <button type="button" id="view-list" aria-pressed="false">List</button>
+  </div>
+</header>
+
+<main class="wrap" id="main">
+  <h1>Projects</h1>
+  <p class="dek">Every public repo I own, newest first, on one Hilbert curve. Colour is how long since I last pushed.</p>
+
+  <div class="stage" id="stage">
+    <svg class="curve-canvas" id="svg" aria-hidden="true" focusable="false"></svg>
+    <div class="shimmer" id="shimmer" aria-hidden="true"></div>
+    <ul class="curve" id="grid" role="list" aria-label="Projects on a Hilbert curve, newest first" hidden></ul>
+  </div>
+
+  <figure class="legend" id="legend" hidden>
+    <h2 class="legend-head">Last push</h2>
+    <ul class="legend-items" id="legend-items"></ul>
+    <figcaption class="caption" id="caption"></figcaption>
+  </figure>
+
+  <section class="state-block" id="state" hidden aria-labelledby="state-title">
+    <svg class="state-glyph" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+      <path d="M6 6h12v12H6zM18 18h12v12H18zM30 6h12v12H30zM18 30v12" fill="none" stroke="currentColor" stroke-width="1.5"/>
+    </svg>
+    <h2 id="state-title"></h2>
+    <p id="state-body"></p>
+    <button type="button" class="state-retry" id="state-retry" hidden>Try again</button>
+    <a class="state-link" id="state-link" href="./data/repos.json" hidden>See the data pipeline ↗</a>
+  </section>
+
+  <p class="status sr-only" id="status" role="status"></p>
+
+  <ol class="list" id="list" hidden aria-label="Projects, newest first"></ol>
+
+  <noscript>
+    <p class="noscript">
+      This page renders your GitHub projects with JavaScript. The generated data is a plain file:
+      <a href="./data/repos.json">data/repos.json</a>.
+      How it is built: <a href="https://github.com/gavmor/portfolio-hilbert/blob/main/docs/data.md">docs/data.md</a>.
+    </p>
+  </noscript>
+</main>
+
+<aside class="panel" id="panel" role="dialog" aria-modal="false" aria-labelledby="panel-title" data-open="false">
+  <div class="sheet-handle" id="sheet-handle" aria-hidden="true"></div>
+  <div class="panel-head">
+    <h2 id="panel-title" tabindex="-1"></h2>
+    <button type="button" class="panel-close" id="panel-close" aria-label="Close project details">&times;</button>
+  </div>
+  <div class="panel-body" id="panel-body"></div>
+  <div class="panel-foot">
+    <button type="button" id="prev" aria-label="Previous project">&#8249; Prev</button>
+    <span class="panel-pos" id="pos"></span>
+    <button type="button" id="next" aria-label="Next project">Next &#8250;</button>
+  </div>
+</aside>
+<div class="scrim" id="scrim" hidden></div>
+
+<div class="tooltip" id="tip" aria-hidden="true">
+  <p class="tip-name"></p>
+  <p class="tip-desc"></p>
+  <p class="tip-meta"></p>
+</div>
+
+<p class="sr-only" id="live" aria-live="polite"></p>
+
+<footer class="site-foot wrap">
+  <nav class="foot-nav" aria-label="Elsewhere">
+    <a href="./" aria-current="page">projects</a>
+    <a href="https://gavmor.com/blog/">blog</a>
+    <a href="https://github.com/gavmor">github</a>
+  </nav>
+  <span class="foot-meta">
+    <a href="https://gavmor.com/">gavmor.com</a> ·
+    <a href="https://github.com/gavmor/portfolio-hilbert">source</a> ·
+    <a href="https://github.com/gavmor/portfolio-hilbert/issues/1">issue #1</a>
+  </span>
+</footer>
+</body>
+</html>
