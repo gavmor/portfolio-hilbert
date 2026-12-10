@@ -1,0 +1,160 @@
+/* Design tokens — Hilbert portfolio
+ * Source of truth: docs/design.md §14. Copy this file into the build; do not re-type values.
+ * Components reference tokens only. Raw hex belongs nowhere else.
+ */
+
+:root {
+  color-scheme: light dark;
+
+  /* Surfaces & text */
+  --paper: #faf9f5;
+  --ink: #292c29;
+  --muted: #656d65;
+  --rule: #d8ddd4;
+  --surface: #f3f1e9;
+  --surface-raised: #fffefb;
+  --scrim: rgba(20, 24, 21, 0.4);
+
+  /* Accent */
+  --accent: #355e4c;
+  --accent-ink: #faf9f5;
+
+  /* Recency bands — fill (band 1 = freshest) */
+  --cell-1: #14523a;
+  --cell-2: #2c6d50;
+  --cell-3: #4b8a6a;
+  --cell-4: #79a488;
+  --cell-5: #b0bcaa;
+
+  /* Recency bands — monogram ink, paired with the fills above */
+  --cell-ink-1: #faf9f5;
+  --cell-ink-2: #faf9f5;
+  --cell-ink-3: #faf9f5;
+  --cell-ink-4: #1b201d;
+  --cell-ink-5: #1b201d;
+
+  /* Grid furniture */
+  --cell-empty: #eeecdf; /* loading skeleton only: the lattice as a filled block */
+  --empty-edge: #dedbcd; /* outline of cells with no project */
+  --cell-muted: #c6c8c0; /* forks, when --include-forks is used */
+  --curve: #c2c9bb;
+  --tile-edge: rgba(27, 32, 29, 0.14);
+
+  /* Focus */
+  --focus-ring: #292c29;
+  --focus-ring-gap: #faf9f5;
+
+  /* Type */
+  --font-serif: Georgia, 'Iowan Old Style', 'Times New Roman', serif;
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-base: 0.9375rem;
+  --text-md: 1.0625rem;
+  --text-lg: 1.25rem;
+  --text-xl: clamp(1.75rem, 3.4vw, 2.25rem);
+
+  /* Spacing */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+  --sp-7: 48px;
+
+  /* Shape */
+  --radius-tile: 3px;
+  --radius-chip: 2px;
+  --radius-panel: 6px;
+
+  /* Layout */
+  --canvas-max: 60rem; /* 960px */
+  --rail-w: 25rem; /* 400px */
+  --sheet-max-h: 85vh;
+  --tap-min: 44px;
+
+  /* Motion */
+  --dur-instant: 60ms;
+  --dur-fast: 120ms;
+  --dur-base: 200ms;
+  --dur-sheet: 240ms;
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Elevation */
+  --shadow-panel: 0 1px 2px rgba(27, 32, 29, 0.06), 0 12px 32px rgba(27, 32, 29, 0.14);
+
+  /* Stacking */
+  --z-canvas: 0;
+  --z-tile: 1;
+  --z-tooltip: 40;
+  --z-scrim: 45;
+  --z-rail: 50;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #1b201d;
+    --ink: #e8ebe5;
+    --muted: #adb8ac;
+    --rule: #424b43;
+    --surface: #212723;
+    --surface-raised: #262d28;
+    --scrim: rgba(0, 0, 0, 0.5);
+
+    --accent: #a9d0b8;
+    --accent-ink: #1b201d;
+
+    --cell-1: #b7dcc4;
+    --cell-2: #9ac6ad;
+    --cell-3: #7aa98f;
+    --cell-4: #5d8a71;
+    --cell-5: #4a6154;
+
+    --cell-ink-1: #1b201d;
+    --cell-ink-2: #1b201d;
+    --cell-ink-3: #1b201d;
+    --cell-ink-4: #faf9f5;
+    --cell-ink-5: #faf9f5;
+
+    --cell-empty: #242b26;
+    --empty-edge: #313831;
+    --cell-muted: #3a413b;
+    --curve: #4a564d;
+    --tile-edge: rgba(250, 249, 245, 0.12);
+
+    --focus-ring: #e8ebe5;
+    --focus-ring-gap: #1b201d;
+
+    --shadow-panel: 0 1px 2px rgba(0, 0, 0, 0.4), 0 16px 40px rgba(0, 0, 0, 0.45);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-fast: 60ms;
+    --dur-base: 60ms;
+    --dur-sheet: 60ms;
+  }
+}
+
+/* Reference patterns the spec commits to — implement these selectors, not new ones.
+ * Focus and selection share one ring: 1px paper gap then 2px ink
+ * (13:1 against paper in both schemes, so it never disappears into a tile fill).
+ * Selection adds brightness; the ring pair is identical, which keeps the two
+ * states distinguishable without inventing a second ring colour. */
+
+.tile:focus-visible,
+.tile[data-selected='true'] {
+  box-shadow:
+    0 0 0 1px var(--focus-ring-gap),
+    0 0 0 3px var(--focus-ring);
+  outline: none;
+}
+
+.tile[data-selected='true'] {
+  filter: brightness(1.06);
+}
+

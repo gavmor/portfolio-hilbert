@@ -90,3 +90,12 @@ consecutive distances, full coverage without revisits, known small-order tables,
 integer input validation, the order-selection edge cases (0, 1, exact and
 non-exact powers of four), and the cell geometry (flush edges, gaps, empty and
 single-item layouts).
+
+## Design
+
+- [docs/design.md](docs/design.md) — the visual and interaction spec: colour bands, typography,
+  tile states, tooltip, panel, keyboard model, responsive rules, empty/loading states, assumptions.
+- [docs/design-tokens.css](docs/design-tokens.css) — the CSS variables to drop in (light + dark).
+- [docs/design-mock.html](docs/design-mock.html) — static, self-contained mock of the grid, tooltip,
+  drawer and mobile sheet (open it in a browser; add `?hover=1` to force the tooltip).
+
