@@ -1,0 +1,43 @@
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: true
+  excludeLinksFromLockfile: false
+
+importers:
+
+  .:
+    dependencies:
+      hilbert-curve:
+        specifier: 2.0.5
+        version: 2.0.5
+
+packages:
+
+  '@mhyfritz/bin-data@0.0.3':
+    resolution: {integrity: sha512-HV1cSxACr+F9fu8hx/B6AArDWywV84gqJCGl3zwdjujxzATg40QZ/OSbHih9h+kM168+adD7SQAoaGRZHh7cQQ==}
+
+  d3-array@2.12.1:
+    resolution: {integrity: sha512-B0ErZK/66mHtEsR1TkPEEkwdy+WDesimkM5gpZr5Dsg54BiTA5RXtYW5qTLIAcekaS9xfZrzBLF/OAkB3Qn1YQ==}
+
+  hilbert-curve@2.0.5:
+    resolution: {integrity: sha512-A3y2Wxxozptu83VlylD0HF+PPgjlZwNbAZL6+iJLltiFbDpeVs9JQPQU6/Tk6Dz3/2PxzgLfvcCppqseRsqt+w==}
+
+  internmap@1.0.1:
+    resolution: {integrity: sha512-lDB5YccMydFBtasVtxnZ3MRBHuaoE8GKsppq+EchKL2U4nK/DmEpPHNH8MZe5HkMtpSiTSOZwfN0tzYjO/lJEw==}
+
+snapshots:
+
+  '@mhyfritz/bin-data@0.0.3':
+    dependencies:
+      d3-array: 2.12.1
+
+  d3-array@2.12.1:
+    dependencies:
+      internmap: 1.0.1
+
+  hilbert-curve@2.0.5:
+    dependencies:
+      '@mhyfritz/bin-data': 0.0.3
+
+  internmap@1.0.1: {}
