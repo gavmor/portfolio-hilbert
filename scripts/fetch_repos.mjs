@@ -211,7 +211,7 @@ export function dataDrift(current, fresh) {
   const committed = Array.isArray(current) ? current : [];
   const generated = Array.isArray(fresh) ? fresh : [];
 
-  // Length is the one thing the self record cannot excuse: if it appeared or
+  // Presence is the one thing the exception cannot excuse: if it appeared or
   // disappeared in the emitted set, the committed file is stale about that.
   if (committed.some(isSelfRecord) !== generated.some(isSelfRecord)) {
     problems.push(`${SELF_REPO}: presence differs between the committed file and a fresh fetch`);
