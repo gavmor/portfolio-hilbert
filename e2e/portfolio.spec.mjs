@@ -120,7 +120,11 @@ test.describe('the treemap renders the data', () => {
     }
 
     // The rectangles on screen are the layout module's output for this width.
-    const layout = layoutItems(projects, { width: geometry.width, height: geometry.height, gap: GAP });
+    // `src/app.mjs` lays out a square canvas from `stage.clientWidth` alone
+    // (width: width, height: width), so match that exactly: `clientHeight` is
+    // independently rounded and can differ from `clientWidth` by a pixel on a
+    // fractional stage, which used to skew every y by a hundredth of a pixel.
+    const layout = layoutItems(projects, { width: geometry.width, height: geometry.width, gap: GAP });
     expect(layout).toHaveLength(projects.length);
     layout.forEach((cell, index) => {
       const tile = geometry.tiles[index];
