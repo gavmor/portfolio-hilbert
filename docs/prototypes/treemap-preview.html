@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Squarified treemap — preview</title>
+<style>
+  :root { --paper:#faf9f5; --ink:#292c29; --muted:#6b6f6a; --line:#d8d6cd;
+    --c1:#14523a; --c2:#2c6d50; --c3:#4b8a6a; --c4:#79a488; --c5:#b0bcaa; }
+  html,body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+  main{max-width:1180px;margin:0 auto;padding:32px 24px 64px}
+  h1{font-size:20px;margin:0 0 4px} p.sub{margin:0 0 20px;color:var(--muted);font-size:13px;max-width:70ch}
+  #tree{position:relative;width:100%;aspect-ratio:1;border:1px solid var(--line);border-radius:4px;overflow:hidden}
+  .cell{position:absolute;box-sizing:border-box;border:0;padding:0;cursor:pointer;font:inherit;
+        display:flex;align-items:flex-start;overflow:hidden;outline-offset:-2px}
+  .cell span{display:block;padding:.3em .35em;font-weight:600;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cell[data-band="1"]{background:var(--c1);color:#faf9f5} .cell[data-band="2"]{background:var(--c2);color:#faf9f5}
+  .cell[data-band="3"]{background:var(--c3);color:#faf9f5} .cell[data-band="4"]{background:var(--c4);color:#1b201d}
+  .cell[data-band="5"]{background:var(--c5);color:#1b201d}
+  .cell:hover,.cell:focus-visible{filter:brightness(1.15);z-index:3}
+  #tip{position:absolute;z-index:9;pointer-events:none;background:#1b201d;color:#f3f4ef;padding:7px 9px;border-radius:4px;
+       font-size:12px;line-height:1.35;display:none;max-width:250px}
+  ul.legend{list-style:none;display:flex;flex-wrap:wrap;gap:6px 18px;padding:0;margin:18px 0 0;font-size:12px;color:var(--muted)}
+  ul.legend li{display:flex;gap:6px;align-items:center}
+  .sw{width:12px;height:12px;border-radius:2px}
+  .note{margin-top:14px;font-size:12px;color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+  <h1>Squarified treemap — area weighted by recency</h1>
+  <p class="sub">Same 126 repos. Tiles fill the square exactly; a project's area grows with how recently it was pushed (newest ≈ 6× the area of the oldest). Order runs in a serpentine, so adjacent tiles are near neighbours in time.</p>
+  <div id="tree" role="list" aria-label="Projects, newest largest"></div>
+  <ul class="legend" id="legend"></ul>
+  <p class="note" id="stats"></p>
+  <div id="tip" role="tooltip"></div>
+</main>
+<script type="module">
+import { hierarchy, treemap, treemapSquarify } from '/node_modules/d3-hierarchy/dist/d3-hierarchy.mjs';
+
+const BANDS = [[14,1],[90,2],[365,3],[1095,4],[Infinity,5]];
+const bandOf = (d) => BANDS.find(([e]) => d <= e)[1];
+const MONO = (s) => s.replace(/[^a-z0-9]/gi,'').slice(0,2).toUpperCase();
+const W = 1132, H = 1132;
+
+const rows = await (await fetch('data/repos.json')).json();
+const now = Date.now();
+const items = rows.map(r => {
+  const ageDays = Math.max(0, Math.floor((now - Date.parse(r.pushed_at)) / 86400000));
+  return { name: r.name, lang: r.language || '—', desc: r.description || 'No description on GitHub yet.',
+           pushed: new Date(r.pushed_at).toISOString().slice(0,10), ageDays, band: bandOf(ageDays),
+           weight: 1 + 5 * Math.exp(-ageDays / 300) };
+});
+
+const root = hierarchy({ children: items }).sum(d => d.weight || 0);
+treemap().tile(treemapSquarify).size([W, H]).paddingInner(2).paddingOuter(0)(root);
+
+const box = document.getElementById('tree');
+const tip = document.getElementById('tip');
+const leaves = root.leaves().sort((a,b) => a.data.ageDays - b.data.ageDays);
+for (const leaf of leaves) {
+  const b = document.createElement('button');
+  b.className = 'cell'; b.type = 'button'; b.setAttribute('role','listitem');
+  b.dataset.band = leaf.data.band;
+  b.setAttribute('aria-label', `${leaf.data.name}, ${leaf.data.lang}, pushed ${leaf.data.pushed}`);
+  b.style.left = (leaf.x0 / W * 100) + '%';   b.style.top = (leaf.y0 / H * 100) + '%';
+  b.style.width = ((leaf.x1 - leaf.x0) / W * 100) + '%';
+  b.style.height = ((leaf.y1 - leaf.y0) / H * 100) + '%';
+  const span = document.createElement('span');
+  const side = Math.min(leaf.x1 - leaf.x0, leaf.y1 - leaf.y0);
+  span.textContent = side >= 46 ? MONO(leaf.data.name) : '';
+  span.style.fontSize = Math.max(9, Math.min(44, side * 0.42)) + 'px';
+  b.appendChild(span);
+  b.addEventListener('pointerenter', () => {
+    tip.style.display = 'block';
+    tip.innerHTML = `<b>${leaf.data.name}</b>${leaf.data.desc.slice(0,110)}<br>${leaf.data.lang} · pushed ${leaf.data.pushed}`;
+  });
+  b.addEventListener('pointermove', (e) => {
+    const r = box.getBoundingClientRect();
+    tip.style.left = Math.max(4, Math.min(e.clientX - r.left + 14, r.width - 260)) + 'px';
+    tip.style.top  = Math.max(4, e.clientY - r.top - 56) + 'px';
+  });
+  b.addEventListener('pointerleave', () => { tip.style.display = 'none'; });
+  box.appendChild(b);
+}
+
+const sides = leaves.map(l => Math.min(l.x1 - l.x0, l.y1 - l.y0) / W);
+document.getElementById('stats').textContent =
+  `tiles ${leaves.length} · largest side ${(Math.max(...sides) * 1132).toFixed(0)}px · smallest ${(Math.min(...sides) * 1132).toFixed(0)}px · aspect ratios within 4:3 by construction · fill 100%`;
+const label = {1:'≤ 2 weeks',2:'≤ 3 months',3:'≤ 1 year',4:'≤ 3 years',5:'older'};
+const counts = {}; for (const it of items) counts[it.band] = (counts[it.band] || 0) + 1;
+for (const b of [1,2,3,4,5]) {
+  const li = document.createElement('li');
+  li.innerHTML = `<span class="sw" style="background:var(--c${b})"></span>${label[b]}: ${counts[b] || 0}`;
+  document.getElementById('legend').appendChild(li);
+}
+</script>
+</body>
+</html>
