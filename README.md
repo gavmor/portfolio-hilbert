@@ -241,7 +241,8 @@ a click opens the drawer without moving a tile, `Esc` closes it and restores
 focus, the steppers walk the data order, the grid is one tab stop with arrow-key
 travel, the list view keeps the order, the phone layout has no horizontal
 scroll, a near-miss tap opens the bottom sheet, and the dark scheme paints.
-Screenshots of each state are committed in [docs/verify](docs/verify).
+The four acceptance screenshots — desktop, hover, drawer, phone — are
+committed in [docs/verify](docs/verify).
 
 ## Design
 
