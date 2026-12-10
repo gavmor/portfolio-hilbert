@@ -209,9 +209,30 @@ against five labelled swatches.
 - Luminance decreases monotonically band 1 → 5 (steps of 1.42–1.51:1 in light, 1.27–1.71:1 in dark). Monotone
   luminance means the scale survives every form of colour blindness; hue never carries alone.
 - Dark scheme reverses the direction (fresh = brightest) because on a dark field "brighter" reads as "more".
-- **Text on tiles** (`--cell-ink-1..5`): bands 1–3 take paper (`#faf9f5`), bands 4–5 take ink (`#1b201d`) in the
-  light scheme, mirrored in dark. Worst pairing is 3.73:1 (dark band 4) — small monograms still pass AA at
-  13px/600 because they are ≥3:1 and non-essential.
+- **Text on tiles** (`--cell-ink-1..5`). The monogram is `aria-hidden` echo, but it is visible text, so AA text
+  applies: **4.5:1**, not the 3:1 large-text/non-text floor — at `clamp(10px, tile·0.23, 13px)` / 600 it is never
+  large text (18.66px bold / 24px regular). Measured on the shipped tokens with WCAG 2.1 relative luminance:
+
+  | Band | Light ink on fill | Ratio | Dark ink on fill | Ratio |
+  | --- | --- | --- | --- | --- |
+  | 1 | `#faf9f5` on `#14523a` | 8.68 | `#1b201d` on `#b7dcc4` | 11.05 |
+  | 2 | `#faf9f5` on `#2c6d50` | 5.84 | `#1b201d` on `#9ac6ad` | 8.70 |
+  | 3 | `#080f0b` on `#4b8a6a` | 4.75 | `#1b201d` on `#7aa98f` | 6.22 |
+  | 4 | `#1b201d` on `#79a488` | 5.88 | `#080f0b` on `#5d8a71` | 4.93 |
+  | 5 | `#1b201d` on `#b0bcaa` | 8.36 | `#faf9f5` on `#4a6154` | 6.37 |
+
+  Hover and selection put `filter: brightness(1.06)` on the whole tile; that gains contrast on the dark-ink bands
+  and loses a little on the paper-ink bands, so the worst pair is 4.75:1 at rest and ≈5.2:1 hovered — no state
+  drops under 4.5:1.
+- **Ink schedule.** The ink follows the fill's luminance, not the band number: light bands 4–5 and dark bands 1–3
+  carry `--ink`, light bands 1–2 and dark band 5 carry `--paper`. The two mid-tone fills carry neither — on light
+  band 3 (`#4b8a6a`) paper is 3.88 and ink 4.05, on dark band 4 (`#5d8a71`) paper is 3.73 and ink 4.20 — so
+  those two tokens are the shade ink `#080f0b` (4.75 / 4.93). Against `#4b8a6a` even pure white tops out at
+  4.08:1, so a deeper ink is the only fix that leaves the ladder alone; darkening the fill far enough to host ink
+  would close the band 2 ↔ band 3 step from 1.45:1 to 1.24:1, and the ladder's even steps are the encoding. The
+  renderer reads `--cell-ink-{band}` and never computes a colour. (An earlier revision of this section claimed
+  13px/600 monograms "still pass AA at ≥3:1"; that is the large-text/non-text threshold and was wrong. This table
+  supersedes it.)
 - **Contrast policy.** Bands 1–3 clear 3:1 against the page in both schemes; bands 4–5 do not (2.67 / 1.88).
   This is deliberate: forcing the pale end to 3:1 compresses the ladder into three visually identical dark
   greens and destroys the "fades as it ages" reading that the issue asks for. The information is never
@@ -510,7 +531,7 @@ Full drop-in file: [`design-tokens.css`](./design-tokens.css). Copy it, do not r
   --paper: #faf9f5;  --ink: #292c29;  --muted: #656d65;  --rule: #d8ddd4;
   --accent: #355e4c; --accent-ink: #faf9f5; --surface: #f3f1e9; --surface-raised: #fffefb;
   --cell-1: #14523a; --cell-2: #2c6d50; --cell-3: #4b8a6a; --cell-4: #79a488; --cell-5: #b0bcaa;
-  --cell-ink-1: #faf9f5; --cell-ink-2: #faf9f5; --cell-ink-3: #faf9f5;
+  --cell-ink-1: #faf9f5; --cell-ink-2: #faf9f5; --cell-ink-3: #080f0b;
   --cell-ink-4: #1b201d; --cell-ink-5: #1b201d;
   --cell-empty: #eeecdf; --empty-edge: #dedbcd; --cell-muted: #c6c8c0; --curve: #c2c9bb; --tile-edge: rgba(27,32,29,.14);
   --focus-ring: #292c29; --focus-ring-gap: #faf9f5;
@@ -531,7 +552,7 @@ Full drop-in file: [`design-tokens.css`](./design-tokens.css). Copy it, do not r
     --accent: #a9d0b8; --accent-ink: #1b201d; --surface: #212723; --surface-raised: #262d28;
     --cell-1: #b7dcc4; --cell-2: #9ac6ad; --cell-3: #7aa98f; --cell-4: #5d8a71; --cell-5: #4a6154;
     --cell-ink-1: #1b201d; --cell-ink-2: #1b201d; --cell-ink-3: #1b201d;
-    --cell-ink-4: #faf9f5; --cell-ink-5: #faf9f5;
+    --cell-ink-4: #080f0b; --cell-ink-5: #faf9f5;
     --cell-empty: #242b26; --cell-muted: #3a413b; --curve: #4a564d; --tile-edge: rgba(250,249,245,.12);
     --focus-ring: #e8ebe5; --focus-ring-gap: #1b201d;
     --shadow-panel: 0 1px 2px rgba(0,0,0,.4), 0 16px 40px rgba(0,0,0,.45);
@@ -663,7 +684,8 @@ Layout & drawing
 Colour & type
 
 - [ ] Fill = band 1–5 from `ageDays` with edges 14 / 90 / 365 / 1095 days; legend shows all five with counts.
-- [ ] Monogram ink flips at band 4 (`--cell-ink-*`), never computed in JS.
+- [ ] Monogram ink is read per band from `--cell-ink-*`, never computed in JS: paper at the pale end, ink at the
+      dark end, and the cross-over band (3 light / 4 dark) on the shade `#080f0b` so every pair clears 4.5:1.
 - [ ] Light and dark schemes both correct under `prefers-color-scheme`; no manual toggle.
 - [ ] Serif prose, mono names/dates, no webfont requests in the network panel.
 
@@ -680,7 +702,8 @@ Accessibility
 - [ ] Focus returns to the originating tile/row on close.
 - [ ] List view toggles without losing order, and works with JS disabled via the `<noscript>` path.
 - [ ] `prefers-reduced-motion` removes transforms and the shimmer.
-- [ ] Contrast: body text ≥ 4.5:1; band 1–3 fills ≥ 3:1; bands 4–5 documented as the mitigated deviation in §5.
+- [ ] Contrast: body text ≥ 4.5:1; monogram ink ≥ 4.5:1 on all five bands in both schemes (`pnpm test` measures
+       the token pairs); band 1–3 fills ≥ 3:1; bands 4–5 documented as the mitigated deviation in §5.
 - [ ] Every tile's accessible name = name, language, relative date, visibility.
 
 States
