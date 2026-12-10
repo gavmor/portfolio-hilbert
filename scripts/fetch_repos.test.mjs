@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { normalizeRepo, selectRepos, sortRepos, validate, withReadmes } from './fetch_repos.mjs';
+import { dataDrift, normalizeRepo, selectRepos, sortRepos, validate, withReadmes } from './fetch_repos.mjs';
 import { countWords, MAX_WORDS } from './readme_excerpt.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -267,4 +267,66 @@ test('committed data/repos.json holds only public, non-fork repos, newest push f
       (previous.pushed_at === current.pushed_at && previous.name < current.name);
     assert.ok(ordered, `tiles are not ordered by pushed_at desc: ${previous.name} -> ${current.name}`);
   }
+});
+
+// ------------------------------------------------- data:check and the self record
+//
+// The page lists its own repo (the rule is "every public repo I own"), and a
+// push to this repo moves that record's pushed_at, size and README excerpt.
+// `--check` must stay green after a push, so those changes are ignored while
+// every other difference still fails.
+
+const SELF = 'portfolio-hilbert';
+
+const committedData = () => JSON.parse(readFileSync(join(ROOT, 'data', 'repos.json'), 'utf8'));
+const copyOf = (records) => JSON.parse(JSON.stringify(records));
+
+test("data:check is green when only this repo's own record moved", () => {
+  const current = committedData();
+  const self = current.find((record) => record.name === SELF);
+  assert.ok(self, `data/repos.json should list ${SELF}: the rule is every public repo`);
+
+  // A push moves exactly these fields, on exactly this record.
+  const fresh = copyOf(current);
+  const moved = fresh.find((record) => record.name === SELF);
+  moved.pushed_at = new Date(Date.parse(self.pushed_at) + 180_000).toISOString();
+  moved.size = self.size + 2669;
+  moved.readme_excerpt = 'A shorter README, as it would be after an edit to this file.';
+
+  assert.deepEqual(dataDrift(current, fresh), []);
+});
+
+test('data:check still fails on real drift in another repo', () => {
+  const current = committedData();
+  const other = current.find((record) => record.name !== SELF);
+  const fresh = copyOf(current);
+  fresh.find((record) => record.name === other.name).stars += 1;
+  assert.deepEqual(dataDrift(current, fresh), [`${other.name}: stars changed`]);
+});
+
+test('data:check fails when a repo leaves or joins the emitted set', () => {
+  const current = committedData();
+  const other = current.find((record) => record.name !== SELF);
+
+  const gone = copyOf(current).filter((record) => record.name !== other.name);
+  assert.deepEqual(dataDrift(current, gone), [`${other.name}: no longer in the emitted set`]);
+
+  const joined = copyOf(current);
+  joined.push({ ...other, name: 'brand-new-repo', html_url: 'https://github.com/gavmor/brand-new-repo' });
+  assert.deepEqual(dataDrift(current, joined), ['brand-new-repo: new repo in the emitted set']);
+});
+
+test('data:check treats a pure re-sort as drift: the array order IS the curve order', () => {
+  const current = committedData();
+  assert.deepEqual(dataDrift(current, copyOf(current).reverse()), ['the curve order changed']);
+});
+
+test("data:check notices when the page's own repo appears or disappears", () => {
+  const current = committedData();
+  const withoutSelf = current.filter((record) => record.name !== SELF);
+  const problems = dataDrift(current, withoutSelf);
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /presence differs/);
+  // The other direction must fail too.
+  assert.match(dataDrift(withoutSelf, current).join('\n'), /presence differs/);
 });

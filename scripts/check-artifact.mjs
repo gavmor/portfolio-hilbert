@@ -33,6 +33,8 @@ import { validateSiteData } from './validate-data.mjs';
 /** Files the page cannot work without. */
 export const REQUIRED = [
   'index.html',
+  'favicon.ico',
+  'favicon.svg',
   'tokens.css',
   'src/app.mjs',
   'src/app.css',
@@ -44,7 +46,17 @@ export const REQUIRED = [
 ];
 
 /** The only top-level entries dist/ may contain. */
-export const ALLOWED_TOP_LEVEL = ['index.html', 'tokens.css', 'src', 'lib', 'vendor', 'data', '.nojekyll'];
+export const ALLOWED_TOP_LEVEL = [
+  'index.html',
+  'favicon.ico',
+  'favicon.svg',
+  'tokens.css',
+  'src',
+  'lib',
+  'vendor',
+  'data',
+  '.nojekyll',
+];
 
 /** Path fragments that must never reach a public artifact. */
 export const FORBIDDEN = [

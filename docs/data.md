@@ -10,13 +10,21 @@ Source of the rules: [issue #1](https://github.com/gavmor/portfolio-hilbert/issu
 ```sh
 gh auth status            # the fetch shells out to the authenticated gh CLI
 node scripts/fetch_repos.mjs
-node --test scripts/      # rules + committed file
+pnpm test                 # rules + the committed file
 ```
 
 `pnpm data` regenerates the file, `pnpm test` runs the suite (see `package.json`).
 
 Flags: `--include-forks` (forks carry `fork: true` so the UI can dim them), `--include-archived`,
 `--check` (exit 1 if the committed file no longer matches GitHub — useful in CI).
+
+**`--check` and this repository's own record.** The page lists itself (it is a public repo of
+Gavin's), so `data/repos.json` carries a `portfolio-hilbert` record whose `pushed_at`, `size` and
+README excerpt change with every push. `--check` drops that record from both the committed file and
+the fresh fetch before comparing: a push never makes the check red, while another repo's metadata, a
+repo joining or leaving the emitted set, or a changed curve order still fails it. The record's
+presence is still compared, so the check notices if the page stops (or starts) listing itself.
+`pnpm data` writes the record's current values; only the comparison ignores it.
 
 ## Filters applied
 

@@ -105,6 +105,26 @@ test.describe('the page renders the data', () => {
     }
   });
 
+  test('the page declares a favicon and /favicon.ico is served', async ({ page, request }) => {
+    await page.goto('/');
+
+    const icons = await page
+      .locator('link[rel="icon"]')
+      .evaluateAll((links) => links.map((link) => new URL(link.getAttribute('href'), location.href).pathname));
+    expect(icons).toContain('/favicon.ico');
+
+    // Chromium asks for /favicon.ico on its own; the built site must answer it.
+    const response = await request.get('/favicon.ico');
+    expect(response.status()).toBe(200);
+    expect(response.headers()['content-type']).toBe('image/x-icon');
+    expect((await response.body()).length).toBeGreaterThan(0);
+
+    for (const path of icons) {
+      const icon = await request.get(path);
+      expect(icon.status(), path).toBe(200);
+    }
+  });
+
   test('the Hilbert order holds: consecutive tiles are adjacent cells', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator('.tile')).toHaveCount(projects.length);
