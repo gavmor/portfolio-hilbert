@@ -36,12 +36,93 @@ pnpm serve
 | `pnpm data:check` | Exit 1 if the committed data no longer matches GitHub (CI-friendly) |
 | `pnpm build` | `pnpm data` then `pnpm build:site`: the issue's "no manual steps" build |
 | `pnpm build:site` | Assemble `dist/` from the committed data, offline |
+| `pnpm artifact:check` | Fail if `dist/` is not safe to publish (README, "What `pnpm artifact:check` refuses") |
 | `pnpm serve` | Serve `dist/` on `http://localhost:4173` (`PORT=8080 pnpm serve` to change) |
 | `pnpm test` | Unit tests: Hilbert geometry, derivations, data rules, the build gate |
 | `pnpm test:e2e` | Playwright: renders, tooltip, drawer, keyboard, phone sheet, dark scheme |
 
 `pnpm test:e2e` needs the browsers once per machine:
 `pnpm exec playwright install chromium webkit`.
+
+CI runs Node 24 with pnpm 12.19.0 pinned in the workflow (the lockfile is v9, so
+the version that installs it has to be the version that wrote it). Node 24 is
+also why `pnpm test` names its files explicitly — `node --test test/ scripts/`
+resolves the directories as modules there, so the two globs are the portable
+form.
+
+## Deploying
+
+Live at **<https://www.gavmor.com/portfolio-hilbert/>** — a GitHub Pages project
+site, which also answers at <https://gavmor.github.io/portfolio-hilbert/>.
+
+`.github/workflows/deploy.yml` runs on every push to `main`, on pull requests,
+and by hand (`workflow_dispatch`):
+
+| Job | What it does |
+| --- | --- |
+| **Unit tests and site build** | `pnpm install --frozen-lockfile`, `pnpm test` (66 cases), `pnpm build:site`, `pnpm artifact:check`, then uploads `dist/` as the Pages artifact |
+| **Browser verification** | Playwright on desktop 1280px and iPhone 13 against `dist/` served the way Pages serves it; the report is kept when it fails |
+| **Publish to GitHub Pages** | `actions/deploy-pages`, `main` only, after both jobs are green |
+
+A pull request runs the first two jobs and stops there. Only `main` publishes:
+merge, and if it is green it is live (Gavin's standing rule).
+
+No secrets are stored in the repository and none are needed. The workflow uses
+only the token GitHub issues it, with `contents: read`, `pages: write` and
+`id-token: write`.
+
+### Why the data is not fetched in CI
+
+`pnpm build` shells out to `gh repo list gavmor`, and a workflow's `GITHUB_TOKEN`
+can only see its own repository — a fetch step in CI would need a personal access
+token in repository secrets, which this repo does not have. So the site is built
+from the committed `data/repos.json`, and the workflow proves the two agree:
+`pnpm artifact:check` fails if `dist/data/repos.json` differs from the committed
+file. Refreshing the data is still one command:
+
+```sh
+pnpm build                                    # regenerate data/, assemble dist/
+git commit -am "Refresh the repo data" && git push   # → green run → live
+```
+
+A weekly refresh would need that token: add a `PORTFOLIO_DATA_TOKEN` secret (a
+token that can read your public repos) and a scheduled workflow that runs
+`pnpm build` and commits. Deliberately not automated here — an unattended bot
+commit is a new failure mode, and the committed data is the single source of
+truth the deploy is checked against.
+
+### What `pnpm artifact:check` refuses
+
+`scripts/check-artifact.mjs` guards the bytes that go public, one step after the
+build gate in `scripts/validate-data.mjs`. It fails when `dist/`:
+
+- is missing a file the page needs (page, tokens, modules, vendored dependency,
+  data, `.nojekyll`);
+- holds anything outside the fixed allowlist — `docs/`, `test/`, `e2e/`,
+  `data/overlay.json`, `node_modules/`, `.git/`, env files, keys, source maps,
+  any dotfile other than `.nojekyll`;
+- contains a private repo without the overlay's `showPrivate` opt-in, a fork, or
+  a record that is out of `pushed_at` order;
+- points a record outside `github.com/gavmor`;
+- differs from the committed `data/repos.json`;
+- contains something shaped like a credential (`ghp_…`, `github_pat_…`, an AWS
+  key id, a PEM private key).
+
+Ten cases in `test/check-artifact.test.mjs` cover it.
+
+### One-time setup, already done
+
+- **The repository is public.** GitHub Pages on a private repository needs a paid
+  plan; the API refuses with *"Your current plan does not support GitHub Pages
+  for this repository."* Nothing private was ever in the repo: no commit of
+  `data/repos.json` has ever contained a private record.
+- **Pages source is GitHub Actions** (`build_type: workflow`), created with
+  `gh api -X POST repos/gavmor/portfolio-hilbert/pages -f build_type=workflow`.
+- **The site inherits the account's custom domain** (`www.gavmor.com`), so the
+  canonical URL is `www.gavmor.com/portfolio-hilbert/`, not
+  `gavmor.github.io/portfolio-hilbert/`. To move it under its own hostname, set a
+  custom domain in Settings → Pages and commit a `CNAME`; the workflow needs no
+  change, since every asset reference in the page is relative.
 
 ## Data: what is excluded, by default
 
@@ -201,10 +282,10 @@ repo, the choice is recorded here:
 7. **The two palest bands sit below 3:1 against the page** (2.67 and 1.88:1).
    That is the design spec's documented, mitigated deviation (§5, §17.13), not
    something this implementation introduced.
-8. **Playwright is a dev dependency, not a CI gate in this change.** The specs
-   and their screenshots are in the repo; wiring them into the deploy workflow
-   belongs to the deployment task, and GitHub-hosted runners should run the
-   browser suite only if the metered minutes allow it.
+8. **Playwright was a dev dependency but not a CI gate in that change.** Resolved
+   by the deploy workflow: the browser suite now gates publishing (job "Browser
+   verification" in `.github/workflows/deploy.yml`). Metered minutes are no
+   longer a constraint — standard runners are unmetered for public repositories.
 
 Open for Gavin (unchanged by this work): whether any private repos get described
 case-study tiles, whether the 82 forks should appear dimmed, whether the archived
