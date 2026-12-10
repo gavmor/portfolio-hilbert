@@ -9,8 +9,8 @@
  * Tiles are variable: the layout hands back `{ item, index, x, y, w, h }` per
  * project and this file never assumes a uniform cell. Placement, the monogram
  * threshold, the font size and the touch-target fallback all read the cell's
- * own `w`/`h`. Nothing is drawn behind the tiles — no curve, no lattice, no
- * empty cells; the stage is a plain positioned container.
+ * own `w`/`h`. Nothing is drawn behind the tiles: the stage is a plain
+ * positioned container.
  *
  * No framework, no bundler, no runtime GitHub calls: one JSON file, three
  * system font stacks, and the geometry delegated to `d3-hierarchy` through the
@@ -283,7 +283,8 @@ function paintLegend() {
 function paintCaption() {
   const stamp = state.meta?.generated_at ?? state.projects[0]?.pushed_at;
   const asOf = stamp ? ` · data as of ${absDate(stamp)}` : '';
-  el.caption.textContent = `${state.projects.length} project${state.projects.length === 1 ? '' : 's'}${asOf}`;
+  const count = `${state.projects.length} project${state.projects.length === 1 ? '' : 's'}`;
+  el.caption.textContent = `${count} · tile area weighted by recency, newest ≈ 6× the oldest${asOf}`;
 }
 
 /* ---------- states (§12) ---------- */
@@ -526,8 +527,8 @@ function fillPanel(project, index) {
   const next = state.projects[index + 1];
   el.prev.disabled = !previous;
   el.next.disabled = !next;
-  el.prev.setAttribute('aria-label', previous ? `Previous project: ${previous.name}` : 'Previous project');
-  el.next.setAttribute('aria-label', next ? `Next project: ${next.name}` : 'Next project');
+  el.prev.setAttribute('aria-label', previous ? `Previous project tile: ${previous.name}` : 'Previous project tile');
+  el.next.setAttribute('aria-label', next ? `Next project tile: ${next.name}` : 'Next project tile');
 }
 
 function paintSelection() {

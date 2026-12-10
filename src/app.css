@@ -105,7 +105,7 @@ h1 {
 
 /* The tiles fill the stage exactly: the layout module hands back each cell's
  * x/y/w/h and the renderer positions one <li> per project at that rectangle.
- * Nothing is drawn behind them — no curve, no lattice, no empty cells. */
+ * Nothing is drawn behind them. */
 .tiles {
   list-style: none; margin: 0; padding: 0;
   position: absolute; inset: 0; z-index: var(--z-tile);

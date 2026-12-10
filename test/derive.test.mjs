@@ -111,7 +111,7 @@ test('toProjects drops hidden records and derives age and band', () => {
   assert.equal(projects[0].pushed_at, records[0].pushed_at, 'record fields pass through untouched');
 });
 
-test('toProjects never re-sorts: curve order is the data order', () => {
+test('toProjects never re-sorts: treemap order is the data order', () => {
   const records = [
     { name: 'c', pushed_at: iso(300) },
     { name: 'a', pushed_at: iso(1) },

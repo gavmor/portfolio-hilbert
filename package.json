@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Gavin's projects on a Hilbert curve.",
+  "description": "Gavin's projects as a recency-weighted treemap.",
   "scripts": {
     "data": "node scripts/fetch_repos.mjs",
     "data:check": "node scripts/fetch_repos.mjs --check",

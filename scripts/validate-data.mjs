@@ -58,7 +58,7 @@ function checkShape(record, index) {
  * - never a private record unless the overlay opted it in (`curated: true` via
  *   `showPrivate`), because that is the only path that carries a safe blurb;
  * - never a fork or an archived repo in a default build;
- * - ordered by `pushed_at` descending, since the order *is* the curve order.
+ * - ordered by `pushed_at` descending, since the order *is* the treemap order.
  *
  * @param {unknown} records Parsed data/repos.json.
  * @param {object|null} [meta] Parsed data/repos.meta.json, when present.

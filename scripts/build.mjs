@@ -10,7 +10,7 @@
  * This is deliberately not a bundler: the page is plain ESM plus an import map,
  * so the build copies files and vendors the one runtime dependency. What it
  * adds over `cp` is the gate — it refuses to assemble a site whose data would
- * publish a private repo, a fork or an unsorted curve.
+ * publish a private repo, a fork or an unsorted list.
  *
  * dist/
  *   index.html

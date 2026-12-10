@@ -7,7 +7,7 @@
 //   3. Drop forks                     (default; --include-forks renders them dimmed)
 //   4. Drop archived repos            (default; re-included only when the overlay lists them)
 //   5. Merge the hand-curated overlay by repo name.
-//   6. Sort by last push, newest first; ties broken by name. The curve order IS this order.
+//   6. Sort by last push, newest first; ties broken by name. The treemap order IS this order.
 //   7. Attach a plain-text README excerpt (`readme_excerpt`) for public repos only.
 //
 // Usage:
@@ -155,7 +155,7 @@ export function selectRepos(rawRepos, { overlay = {}, includeForks = false, incl
   return sortRepos(selected);
 }
 
-/** Newest push first, ties broken by name — deterministic, and it is the curve order. */
+/** Newest push first, ties broken by name — deterministic, and it is the treemap order. */
 export function sortRepos(records) {
   return records.slice().sort((a, b) => {
     if (a.pushed_at !== b.pushed_at) return a.pushed_at < b.pushed_at ? 1 : -1;
