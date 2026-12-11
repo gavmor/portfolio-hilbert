@@ -127,7 +127,7 @@ test('toProjects rejects a non-array payload', () => {
 test('toProjects over the committed data file: every public non-fork record, newest first', () => {
   const records = JSON.parse(readFileSync(new URL('../data/repos.json', import.meta.url), 'utf8'));
   const projects = toProjects(records, NOW);
-  assert.equal(projects.length, 126); // tracks data/repos.json; update with the data
+  assert.equal(projects.length, 127); // tracks data/repos.json; update with the data
 
   for (const project of projects) {
     assert.equal(project.visibility, 'public', `${project.name} is private`);
