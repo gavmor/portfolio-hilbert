@@ -1,5 +1,14 @@
 # Spike: choosing the Hilbert-curve implementation
 
+> **Historical — not shipping documentation.** This spike was written for the
+> Hilbert-curve tiling that `lib/hilbert-layout.mjs` implemented at the time.
+> That module, its `4^order` cell lattice, its empty tail and its drawn curve have
+> all been removed: the page now ships a recency-weighted squarified treemap
+> (`lib/treemap-layout.mjs`), and [`treemap-spike.md`](./treemap-spike.md) records
+> why the curve was dropped. Nothing below describes current behaviour. It is kept
+> because it documents the library comparison itself — a curve-shaped project
+> would still have to make the `d3-hilbert` vs `hilbert-curve` choice.
+
 Issue #1 says "do not hand-roll the geometry" and names two candidates:
 `d3-hilbert` 1.5.0 and `hilbert-curve` 2.0.5. Both were installed and driven
 over a full order-3 curve (64 cells) plus the order 0/1 edge cases.
