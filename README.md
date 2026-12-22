@@ -56,7 +56,7 @@ form.
 Live at **<https://www.gavmor.com/portfolio-hilbert/>** — a GitHub Pages project
 site, which also answers at <https://gavmor.github.io/portfolio-hilbert/>.
 
-`.github/workflows/deploy.yml` runs on every push to `main`, on pull requests,
+`.github/workflows/deploy.yml` runs on every push to `main`, nightly at 10:00 UTC, on pull requests,
 and by hand (`workflow_dispatch`):
 
 | Job | What it does |
