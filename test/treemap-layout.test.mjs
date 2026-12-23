@@ -1,37 +1,45 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { readFileSync } from 'node:fs';
+
 import {
   BASE_WEIGHT,
-  NEWEST_WEIGHT,
+  MAX_WEIGHT,
   DEFAULT_WIDTH,
-  RECENCY_DECAY_DAYS,
-  recencyWeight,
-  ageDaysOf,
+  commitsOf,
+  weightOf,
   layoutItems,
 } from '../lib/treemap-layout.mjs';
+import { COMMIT_BANDS, COMMIT_BAND_EDGES } from '../lib/commit-bands.mjs';
 
 /**
- * Every fixture is dated relative to this instant and every call passes it as
- * `now`, so nothing here depends on the wall clock and a rerun in 2031 sees the
- * same geometry. The date is the one the design spec was wired to.
+ * Nothing in the layout reads a clock, so no fixture needs a reference date:
+ * the same items and canvas give the same geometry in 2031 as today.
  */
-const NOW = Date.parse('2026-12-10T12:00:00Z');
 const DAY_MS = 86_400_000;
-const iso = (daysAgo) => new Date(NOW - daysAgo * DAY_MS).toISOString();
+const T0 = Date.parse('2026-12-10T12:00:00Z');
+const iso = (daysAgo) => new Date(T0 - daysAgo * DAY_MS).toISOString();
 
 /** Floating-point slack for area sums and edge comparisons, in px / px². */
 const EPS = 1e-6;
 
 /**
+ * A commit count on each side of every band edge, the zero and missing cases,
+ * and a far outlier, so a portfolio built from it visits all five bands.
+ */
+const COMMIT_CYCLE = [0, 1, 2, 3, 5, 6, 13, 14, 37, 38, 206, null];
+
+/**
  * A realistic portfolio: 126 repos (the count the page actually ships), each
- * pushed a week after the previous one, so ages span roughly two years and the
- * weights vary enough for squarifying to be non-trivial.
+ * pushed a week after the previous one, with commit counts cycling through all
+ * five bands so the weights vary enough for squarifying to be non-trivial.
  */
 const portfolio = Array.from({ length: 126 }, (_, i) => ({
   name: `repo-${String(i).padStart(3, '0')}`,
   label: `L${i}`,
   pushed_at: iso(i * 7),
+  commits: COMMIT_CYCLE[i % COMMIT_CYCLE.length],
 }));
 
 const area = (cell) => cell.w * cell.h;
@@ -100,7 +108,7 @@ function scanCanvas(cells, { width, height, gap }) {
 
 test('the layout fills the canvas: cell areas sum to width × height at gap 0', () => {
   for (const [width, height] of [[1000, 1000], [640, 480], [1920, 1080]]) {
-    const cells = layoutItems(portfolio, { width, height, gap: 0, now: NOW });
+    const cells = layoutItems(portfolio, { width, height, gap: 0 });
     const expected = width * height;
     const actual = totalArea(cells);
 
@@ -121,7 +129,7 @@ test('the layout fills the canvas at gap > 0: gutters only, never holes', () => 
   const width = 1000;
   const height = 1000;
   for (const gap of [1.5, 4, 12]) {
-    const cells = layoutItems(portfolio, { width, height, gap, now: NOW });
+    const cells = layoutItems(portfolio, { width, height, gap });
 
     // The outer edge stays flush (paddingOuter is 0), so the canvas is spanned
     // by the cells themselves even though their interiors are pulled apart.
@@ -153,7 +161,7 @@ test('the layout fills the canvas at gap > 0: gutters only, never holes', () => 
 test('no two cells overlap, and neighbours are exactly gap apart', () => {
   const width = 1000;
   for (const gap of [0, 1.5, 4]) {
-    const cells = layoutItems(portfolio, { width, gap, now: NOW });
+    const cells = layoutItems(portfolio, { width, gap });
 
     for (let i = 0; i < cells.length; i += 1) {
       for (let j = i + 1; j < cells.length; j += 1) {
@@ -186,7 +194,7 @@ test('no two cells overlap, and neighbours are exactly gap apart', () => {
 });
 
 test('every item is placed exactly once', () => {
-  const cells = layoutItems(portfolio, { width: 1000, gap: 2, now: NOW });
+  const cells = layoutItems(portfolio, { width: 1000, gap: 2 });
 
   assert.equal(cells.length, portfolio.length);
   assert.deepEqual(
@@ -216,7 +224,7 @@ test('cells come back in input order, whatever the squarifier did spatially', ()
     .sort((a, b) => a.key - b.key)
     .map(({ item }) => item);
 
-  const cells = layoutItems(shuffled, { width: 1000, gap: 3, now: NOW });
+  const cells = layoutItems(shuffled, { width: 1000, gap: 3 });
 
   assert.equal(cells.length, shuffled.length);
   cells.forEach((cell, i) => {
@@ -226,8 +234,10 @@ test('cells come back in input order, whatever the squarifier did spatially', ()
 
   // The fixture is genuinely scrambled on both axes the layout could sort by.
   assert.notDeepEqual(shuffled.map((item) => item.label), portfolio.map((item) => item.label));
-  const ages = shuffled.map((item) => ageDaysOf(item, NOW));
-  assert.notDeepEqual(ages, [...ages].sort((a, b) => a - b), 'input order should not be age order');
+  const counts = shuffled.map((item) => item.commits ?? 0);
+  assert.notDeepEqual(counts, [...counts].sort((a, b) => b - a), 'input order should not be commit order');
+  const pushed = shuffled.map((item) => Date.parse(item.pushed_at));
+  assert.notDeepEqual(pushed, [...pushed].sort((a, b) => b - a), 'input order should not be push order');
   const areas = cells.map(area);
   assert.notDeepEqual(areas, [...areas].sort((a, b) => b - a), 'input order should not be area order');
 
@@ -237,75 +247,153 @@ test('cells come back in input order, whatever the squarifier did spatially', ()
   assert.notDeepEqual(spatial.map((cell) => cell.index), [...cells.keys()], 'fixture should be spatially shuffled');
 });
 
-test('recency drives area: the newer of two otherwise identical items wins', () => {
-  const newer = { name: 'newer', pushed_at: iso(0) };
-  const older = { name: 'older', pushed_at: iso(600) };
+test('commit band drives area: the busier of two otherwise identical items wins', () => {
+  const busy = { name: 'busy', pushed_at: iso(600), commits: 100 };
+  const quiet = { name: 'quiet', pushed_at: iso(0), commits: 1 };
 
-  const weights = [ageDaysOf(newer, NOW), ageDaysOf(older, NOW)].map((days) => recencyWeight(days));
-  assert.ok(weights[0] > weights[1], `newer weight ${weights[0]} should exceed older weight ${weights[1]}`);
+  const cells = layoutItems([busy, quiet], { width: 100, height: 100, gap: 0 });
+  assert.ok(area(cells[0]) > area(cells[1]), `busy area ${area(cells[0])} should exceed quiet area ${area(cells[1])}`);
 
-  const cells = layoutItems([newer, older], { width: 100, height: 100, gap: 0, now: NOW });
-  assert.ok(area(cells[0]) > area(cells[1]), `newer area ${area(cells[0])} should exceed older area ${area(cells[1])}`);
-
-  // The split is proportional to the weights, not merely ordered by them.
-  const expectedRatio = weights[0] / weights[1];
-  const actualRatio = area(cells[0]) / area(cells[1]);
+  // The split is exactly the band weights (5 : 1), not merely ordered by them.
+  const expectedRatio = MAX_WEIGHT / BASE_WEIGHT;
   assert.ok(
-    Math.abs(actualRatio - expectedRatio) <= expectedRatio * 1e-9,
-    `area ratio ${actualRatio} should match weight ratio ${expectedRatio}`,
+    Math.abs(area(cells[0]) / area(cells[1]) - expectedRatio) <= expectedRatio * 1e-9,
+    `area ratio ${area(cells[0]) / area(cells[1])} should be ${expectedRatio}`,
   );
 
-  // Same order the other way round, so the result follows the dates rather than
-  // the position in the list.
-  const flipped = layoutItems([older, newer], { width: 100, height: 100, gap: 0, now: NOW });
-  assert.ok(area(flipped[1]) > area(flipped[0]), 'the older item must stay smaller when listed first');
+  // Same result listed the other way round: size follows the commits, not the
+  // position in the list and not the push date (the quiet repo is the newest).
+  const flipped = layoutItems([quiet, busy], { width: 100, height: 100, gap: 0 });
+  assert.ok(area(flipped[1]) > area(flipped[0]), 'the busy item must stay larger when listed second');
 });
 
-test('the recency weight sits between BASE_WEIGHT and NEWEST_WEIGHT', () => {
-  assert.equal(recencyWeight(0), NEWEST_WEIGHT);
-  assert.equal(recencyWeight(null), BASE_WEIGHT, 'an item with no date is the oldest');
-  assert.ok(recencyWeight(RECENCY_DECAY_DAYS) < NEWEST_WEIGHT);
-  assert.ok(recencyWeight(RECENCY_DECAY_DAYS) > BASE_WEIGHT);
+test('recency has no say in area: only commits do', () => {
+  const same = (pushedAt) => layoutItems(
+    [{ commits: 10, pushed_at: pushedAt }, { commits: 10, pushed_at: iso(5) }, { commits: 40, pushed_at: iso(5) }],
+    { width: 300, height: 300, gap: 0 },
+  ).map(({ x, y, w, h }) => ({ x, y, w, h }));
+  assert.deepEqual(same(iso(0)), same(iso(4000)), 'changing a push date must not move or resize any tile');
+});
 
-  let previous = Infinity;
-  for (const days of [0, 1, 7, 30, 90, 300, 365, 1095, 3650, 100_000]) {
-    const weight = recencyWeight(days);
-    assert.ok(weight <= previous, `weight must not grow with age (${days} days)`);
-    assert.ok(weight >= BASE_WEIGHT && weight <= NEWEST_WEIGHT, `weight ${weight} out of range at ${days} days`);
-    previous = weight;
+test('band assignment: weight steps exactly at each edge', () => {
+  const weights = COMMIT_BANDS.map((band) => band.weight);
+  assert.deepEqual(weights, [1, 2, 3, 4, 5]);
+  assert.equal(BASE_WEIGHT, 1);
+  assert.equal(MAX_WEIGHT, 5);
+
+  // Each edge is the last commit count of its band; one more is the next band.
+  COMMIT_BAND_EDGES.forEach((edge, index) => {
+    assert.equal(weightOf({ commits: edge }), weights[index], `${edge} commits is band ${index + 1}`);
+    assert.equal(weightOf({ commits: edge + 1 }), weights[index + 1], `${edge + 1} commits is band ${index + 2}`);
+  });
+  assert.equal(weightOf({ commits: 1 }), 1);
+  assert.equal(weightOf({ commits: 206 }), 5);
+  assert.equal(weightOf({ commits: 1_000_000 }), 5, 'the top band is open-ended');
+});
+
+test('zero, null and missing commits take the lowest band and still get area', () => {
+  for (const item of [{ commits: 0 }, { commits: null }, {}, { commits: undefined }]) {
+    assert.equal(weightOf(item), BASE_WEIGHT, JSON.stringify(item));
+  }
+  // Malformed counts degrade the same way rather than throwing or inflating a tile.
+  for (const commits of [-1, 1.5, NaN, Infinity, '12', [], {}]) {
+    assert.equal(commitsOf({ commits }), null, String(commits));
+    assert.equal(weightOf({ commits }), BASE_WEIGHT, String(commits));
+  }
+  assert.equal(weightOf(null), BASE_WEIGHT);
+  assert.equal(weightOf(undefined), BASE_WEIGHT);
+
+  const items = [{ commits: 0 }, { commits: null }, { name: 'no count' }, { commits: 206 }];
+  for (const gap of [0, 4]) {
+    const cells = layoutItems(items, { width: 400, height: 400, gap });
+    cells.forEach((cell, index) => {
+      assert.ok(cell.w > 0 && cell.h > 0, `gap ${gap}: item ${index} has no area (${cell.w} × ${cell.h})`);
+    });
+  }
+});
+
+test('areas are quantised: exactly five distinct areas at gap 0, each weight / Σweight of the canvas', () => {
+  const width = 1000;
+  const height = 800;
+  const cells = layoutItems(portfolio, { width, height, gap: 0 });
+
+  const totalWeight = portfolio.reduce((sum, item) => sum + weightOf(item), 0);
+  const unit = (width * height) / totalWeight;
+  cells.forEach((cell) => {
+    const expected = weightOf(cell.item) * unit;
+    assert.ok(
+      Math.abs(area(cell) - expected) <= expected * 1e-9,
+      `${cell.item.name} (${cell.item.commits} commits) has area ${area(cell)}, expected ${expected}`,
+    );
+  });
+
+  // Group by rounded area: the fixture visits every band, so there are five.
+  const distinct = new Set(cells.map((cell) => Math.round(area(cell) / unit * 1e6)));
+  assert.deepEqual([...distinct].sort((a, b) => a - b), [1, 2, 3, 4, 5].map((w) => w * 1e6));
+
+  // Every band is present in the fixture, so the check above is not vacuous.
+  assert.deepEqual(
+    [...new Set(portfolio.map((item) => weightOf(item)))].sort(),
+    [1, 2, 3, 4, 5],
+  );
+});
+
+test('with a gutter, areas still rise strictly band over band (on average)', () => {
+  const cells = layoutItems(portfolio, { width: 1000, gap: 4 });
+  const mean = (weight) => {
+    const picked = cells.filter((cell) => weightOf(cell.item) === weight).map(area);
+    assert.ok(picked.length > 0, `weight ${weight} has tiles`);
+    return picked.reduce((sum, value) => sum + value, 0) / picked.length;
+  };
+  for (const weight of [1, 2, 3, 4]) {
+    assert.ok(mean(weight) < mean(weight + 1), `mean area of band ${weight} should be below band ${weight + 1}`);
+  }
+});
+
+test('the layout is deterministic: same items, same canvas, same geometry', () => {
+  const first = layoutItems(portfolio, { width: 640, height: 480, gap: 3 });
+  const second = layoutItems(portfolio.map((item) => ({ ...item })), { width: 640, height: 480, gap: 3 });
+  assert.deepEqual(
+    second.map(({ item, ...rect }) => rect),
+    first.map(({ item, ...rect }) => rect),
+  );
+
+  // Unrelated fields do not matter: only commits and order do.
+  const stripped = portfolio.map(({ commits }) => ({ commits }));
+  const third = layoutItems(stripped, { width: 640, height: 480, gap: 3 });
+  assert.deepEqual(
+    third.map(({ item, ...rect }) => rect),
+    first.map(({ item, ...rect }) => rect),
+  );
+});
+
+test('the committed data lays out newest first, in five area steps', () => {
+  const records = JSON.parse(readFileSync(new URL('../data/repos.json', import.meta.url), 'utf8'));
+  const cells = layoutItems(records, { width: 1000, gap: 0 });
+
+  assert.equal(cells.length, records.length);
+  cells.forEach((cell, index) => {
+    assert.equal(cell.index, index);
+    assert.equal(cell.item, records[index], 'cell i is record i: Prev/Next order is the data order');
+  });
+  for (let index = 1; index < records.length; index += 1) {
+    assert.ok(
+      Date.parse(records[index - 1].pushed_at) >= Date.parse(records[index].pushed_at),
+      `${records[index - 1].name} should not precede ${records[index].name}`,
+    );
   }
 
-  // Ageing is monotone whatever field the record carries.
-  assert.equal(ageDaysOf({ pushed_at: iso(10) }, NOW), 10);
-  assert.equal(ageDaysOf({ pushedAt: iso(10) }, NOW), 10);
-  assert.equal(ageDaysOf({ date: iso(10) }, NOW), 10);
-  assert.equal(ageDaysOf({ ageDays: 10 }, NOW), 10, 'a ready-made ageDays wins over a timestamp');
-  assert.equal(ageDaysOf({}, NOW), null);
-  assert.equal(ageDaysOf({ pushed_at: 'not a date' }, NOW), null);
-});
-
-test('the reference date is injectable, so geometry does not depend on the clock', () => {
-  const items = [{ label: 'a', pushed_at: iso(5) }, { label: 'b', pushed_at: iso(50) }];
-  const first = layoutItems(items, { width: 200, gap: 0, now: NOW });
-  const second = layoutItems(items, { width: 200, gap: 0, now: NOW });
-  assert.deepEqual(second, first, 'two calls with the same reference instant must agree exactly');
-
-  // A frozen clock and explicit dates agree with a record that already carries
-  // its age, which is what `src/derive.mjs` hands the layout in production.
-  const derived = [{ label: 'a', ageDays: 5 }, { label: 'b', ageDays: 50 }];
-  const fromAge = layoutItems(derived, { width: 200, gap: 0, now: NOW });
-  assert.deepEqual(
-    fromAge.map((cell) => ({ ...cell, item: cell.item.label })),
-    first.map((cell) => ({ ...cell, item: cell.item.label })),
-    'ageDays and pushed_at must age to the same weights',
-  );
+  const unit = 1000 * 1000 / records.reduce((sum, record) => sum + weightOf(record), 0);
+  const steps = new Set(cells.map((cell) => Math.round(area(cell) / unit)));
+  assert.deepEqual([...steps].sort((a, b) => a - b), [1, 2, 3, 4, 5]);
+  assert.ok(cells.every((cell) => cell.w > 0 && cell.h > 0));
 });
 
 test('degenerate inputs return finite geometry instead of throwing', () => {
-  const empty = layoutItems([], { width: 100, gap: 0, now: NOW });
+  const empty = layoutItems([], { width: 100, gap: 0 });
   assert.deepEqual(empty, [], 'no items, no cells');
 
-  const single = layoutItems([{ label: 'only', pushed_at: iso(0) }], { width: 200, height: 150, gap: 4, now: NOW });
+  const single = layoutItems([{ label: 'only', pushed_at: iso(0) }], { width: 200, height: 150, gap: 4 });
   assert.equal(single.length, 1);
   assert.deepEqual(
     { index: single[0].index, x: single[0].x, y: single[0].y, w: single[0].w, h: single[0].h },
@@ -316,7 +404,7 @@ test('degenerate inputs return finite geometry instead of throwing', () => {
   const pair = layoutItems([
     { label: 'a', pushed_at: iso(1) },
     { label: 'b', pushed_at: iso(400) },
-  ], { width: 300, height: 300, gap: 5, now: NOW });
+  ], { width: 300, height: 300, gap: 5 });
   assert.equal(pair.length, 2);
   for (const cell of pair) {
     for (const key of ['x', 'y', 'w', 'h']) {
@@ -332,7 +420,7 @@ test('degenerate inputs return finite geometry instead of throwing', () => {
   // for a zero-width canvas is a full-height column of zero-width cells — so the
   // module reports nothing at all rather than leak that through.
   for (const [width, height] of [[0, 0], [0, 400], [400, 0]]) {
-    const unsized = layoutItems([{ label: 'a', ageDays: 1 }, { label: 'b', ageDays: 90 }], { width, height, gap: 0, now: NOW });
+    const unsized = layoutItems([{ label: 'a', ageDays: 1 }, { label: 'b', ageDays: 90 }], { width, height, gap: 0 });
     assert.deepEqual(
       unsized.map((cell) => ({ x: cell.x, y: cell.y, w: cell.w, h: cell.h })),
       [{ x: 0, y: 0, w: 0, h: 0 }, { x: 0, y: 0, w: 0, h: 0 }],
@@ -345,12 +433,12 @@ test('the layout does not mutate its input', () => {
   const items = portfolio.slice(0, 8).map((item) => Object.freeze({ ...item }));
   Object.freeze(items);
   const snapshot = items.map((item) => item.label);
-  layoutItems(items, { width: 400, gap: 2, now: NOW });
+  layoutItems(items, { width: 400, gap: 2 });
   assert.deepEqual(items.map((item) => item.label), snapshot);
 });
 
 test('defaults are the documented ones', () => {
-  const cells = layoutItems([{ label: 'a' }], { now: NOW });
+  const cells = layoutItems([{ label: 'a' }], {});
   assert.equal(DEFAULT_WIDTH, 1000);
   assert.deepEqual(
     { x: cells[0].x, y: cells[0].y, w: cells[0].w, h: cells[0].h },

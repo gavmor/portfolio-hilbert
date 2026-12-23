@@ -163,10 +163,11 @@ vendors the one runtime dependency:
 index.html                 the page: header, tile stage, legend, list, panel
 favicon.ico, favicon.svg   the site icon (a 2×2 treemap on ink)
 src/app.mjs                loads data/repos.json, lays out the tiles, runs the interactions
-src/derive.mjs             recency bands, relative dates, sizes — pure, unit-tested
+src/derive.mjs             commit bands, language categories, relative dates, sizes — pure, unit-tested
 src/app.css                styles, tokens only
 tokens.css                 copy of docs/design-tokens.css (single source: the design spec)
 lib/treemap-layout.mjs     the tested layout module, copied unchanged
+lib/commit-bands.mjs       the five commit bands (edges, labels, area weights), copied unchanged
 vendor/d3-hierarchy.js     the ES build the import map points at
 data/repos.json            the generated data the page fetches at runtime
 ```
@@ -188,10 +189,11 @@ transitions and the loading shimmer.
 
 The pure geometry: no data fetching, no DOM, no rendering. Give it an ordered
 list of items and it returns one rectangle per item, tiled as a squarified
-treemap with area weighted by recency.
+treemap with area set by each item's commit-count band (five quantised steps,
+`lib/commit-bands.mjs`, docs/design.md §18).
 
 ```js
-import { layoutItems, recencyWeight, ageDaysOf } from './lib/treemap-layout.mjs';
+import { layoutItems, weightOf } from './lib/treemap-layout.mjs';
 
 // `projects` is already sorted newest-push-first; list position is index order.
 const cells = layoutItems(projects, { width: 900, gap: 4 });
@@ -210,18 +212,18 @@ Exports:
 
 | Function | Purpose |
 | --- | --- |
-| `layoutItems(items, { width = 1000, height = width, gap = 0, now })` | Items → `{ item, index, x, y, w, h }` cells, in input order |
-| `recencyWeight(ageDays)` | Area weight: `1 + 5·exp(-ageDays / 300)` |
-| `ageDaysOf(item, now)` | Whole days from `item.ageDays`, else `item.pushed_at`; `null` if neither is usable |
-| `weightOf` | Alias of `recencyWeight` |
-| `BASE_WEIGHT` / `NEWEST_WEIGHT` / `RECENCY_DECAY_DAYS` | The weight model: `1`, `6`, `300` |
+| `layoutItems(items, { width = 1000, height = width, gap = 0 })` | Items → `{ item, index, x, y, w, h }` cells, in input order |
+| `weightOf(item)` | Area weight `1`–`5` of `item.commits`'s band; `0`, `null` or a missing count is weight `1` |
+| `commitsOf(item)` | `item.commits` if it is a non-negative integer, else `null` |
+| `BASE_WEIGHT` / `MAX_WEIGHT` | The lightest and busiest band weights: `1`, `5` |
 | `DEFAULT_WIDTH` / `DEFAULT_GAP` | `1000` / `0` |
 
 Notes:
 
-- Area is weighted, order is not: the newest project takes ≈6× the area of the
-  oldest, but cell `i` is always `items[i]`, so Prev/Next keep walking newest to
-  oldest. The layout never re-sorts.
+- Area is quantised, order is not: tiles come in five areas (weights 1–5 for
+  the bands in `lib/commit-bands.mjs`; exactly five distinct areas at `gap: 0`),
+  but cell `i` is always `items[i]`, so Prev/Next keep walking newest to
+  oldest. The layout never re-sorts, and recency does not affect size.
 - `gap` is a real gutter. It is split evenly between the two tiles that meet, so
   neighbours sit exactly `gap` apart and the canvas edge stays flush. With
   `gap: 0` the cells tile the canvas exactly (no empty cells, no dead region).

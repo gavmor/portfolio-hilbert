@@ -284,7 +284,7 @@ function paintCaption() {
   const stamp = state.meta?.generated_at ?? state.projects[0]?.pushed_at;
   const asOf = stamp ? ` · data as of ${absDate(stamp)}` : '';
   const count = `${state.projects.length} project${state.projects.length === 1 ? '' : 's'}`;
-  el.caption.textContent = `${count} · tile area weighted by recency, newest ≈ 6× the oldest${asOf}`;
+  el.caption.textContent = `${count} · tile area set by commit count, in five steps${asOf}`;
 }
 
 /* ---------- states (§12) ---------- */

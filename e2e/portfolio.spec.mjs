@@ -139,12 +139,17 @@ test.describe('the treemap renders the data', () => {
       expect(Math.abs(tile.h - cell.h), `tile ${index} painted height`).toBeLessThan(SAME_RECT);
     });
 
-    // Area is weighted by recency, not a uniform grid: the newest project's
-    // tile is bigger than the oldest one's. (With `gap` the interior areas are
-    // the weights minus the gutters, so this is a comparison, not a ratio.)
+    // Area follows the commit band, not a uniform grid and not recency: on
+    // average a tile in the top band is bigger than one in the bottom band.
+    // (With `gap` the interior areas are the weights minus the gutters, so
+    // this is a comparison of means, not a ratio.)
     const areas = geometry.tiles.map((tile) => tile.w * tile.h);
-    expect(projects[0].ageDays).toBeLessThan(projects.at(-1).ageDays);
-    expect(areas[0]).toBeGreaterThan(areas.at(-1));
+    const meanArea = (bandIndex) => {
+      const picked = areas.filter((_, index) => projects[index].commitBandIndex === bandIndex);
+      expect(picked.length, `band ${bandIndex} has tiles`).toBeGreaterThan(0);
+      return picked.reduce((sum, value) => sum + value, 0) / picked.length;
+    };
+    expect(meanArea(4)).toBeGreaterThan(meanArea(0));
 
     // Caption and legend still describe the data.
     await expect(page.locator('#caption')).toContainText(`${projects.length} projects`);

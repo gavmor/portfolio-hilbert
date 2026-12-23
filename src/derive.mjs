@@ -10,16 +10,23 @@
  * @module derive
  */
 
+import { commitBandOf } from '../lib/commit-bands.mjs';
+
 /** Milliseconds in a day. */
 export const DAY_MS = 86_400_000;
 
 /**
  * Recency band edges in days: band 1 ≤ 14, 2 ≤ 90, 3 ≤ 365, 4 ≤ 1095, else 5.
  * Human dates, not quantiles — see docs/design.md §5.
+ *
+ * @deprecated Recency no longer drives size or colour (docs/design.md §18).
+ *   Kept only so the UI keeps rendering until its colour/legend work replaces
+ *   it with language categories; delete with {@link BAND_LABELS}, {@link bandOf}
+ *   and {@link bandCounts} then.
  */
 export const BAND_EDGES = Object.freeze([14, 90, 365, 1095]);
 
-/** Legend labels, in band order. */
+/** Legend labels, in band order. @deprecated See {@link BAND_EDGES}. */
 export const BAND_LABELS = Object.freeze(['≤ 2 weeks', '≤ 3 months', '≤ 1 year', '≤ 3 years', 'older']);
 
 const MONTHS = Object.freeze(['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']);
@@ -103,11 +110,65 @@ export function formatSize(kilobytes) {
   return `${(megabytes / 1024).toFixed(1).replace(/\.0$/, '')} GB`;
 }
 
+/** How many named languages get their own category; the long tail becomes {@link OTHER_LANGUAGE}. */
+export const TOP_LANGUAGE_COUNT = 8;
+
+/** Category of a record whose `language` is `null` (GitHub could not detect one) or empty. */
+export const UNKNOWN_LANGUAGE = 'Unknown';
+
+/** Category that pools every language outside the top {@link TOP_LANGUAGE_COUNT}. */
+export const OTHER_LANGUAGE = 'Other';
+
+/**
+ * The language categories present in a set of projects, in legend order:
+ * the named top-N languages by project count (ties broken alphabetically, so
+ * the order is deterministic), then `Other`, then `Unknown`. `Other` and
+ * `Unknown` appear only when at least one project falls in them, and `Other`
+ * only when there are more than `topN` distinct languages.
+ *
+ * This is the single list the palette and legend key off; a project's own
+ * category is its `languageCategory` field (see {@link toProjects}).
+ *
+ * @param {readonly {language?: string|null}[]} projects Records or projects.
+ * @param {number} [topN=TOP_LANGUAGE_COUNT] How many named languages to keep.
+ * @returns {Array<{ name: string, kind: 'language'|'other'|'unknown', count: number }>}
+ *   Categories in order, each with the number of projects it covers.
+ */
+export function languageCategories(projects, topN = TOP_LANGUAGE_COUNT) {
+  if (!Number.isInteger(topN) || topN < 0) {
+    throw new RangeError(`topN must be a non-negative integer, received ${String(topN)}`);
+  }
+  const counts = new Map();
+  let unknown = 0;
+  for (const project of projects) {
+    const language = project.language;
+    if (typeof language !== 'string' || language === '') unknown += 1;
+    else counts.set(language, (counts.get(language) ?? 0) + 1);
+  }
+  const ranked = [...counts].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+  const categories = ranked.slice(0, topN).map(([name, count]) => ({ name, kind: /** @type {const} */ ('language'), count }));
+  const tail = ranked.slice(topN).reduce((sum, [, count]) => sum + count, 0);
+  if (tail > 0) categories.push({ name: OTHER_LANGUAGE, kind: 'other', count: tail });
+  if (unknown > 0) categories.push({ name: UNKNOWN_LANGUAGE, kind: 'unknown', count: unknown });
+  return categories;
+}
+
 /**
  * Turn committed records into the renderer's view model: drop `hidden`
- * records (the renderer owns that decision — docs/design.md §17.7) and derive
- * `ageDays` / `band`. Order is preserved exactly as committed; the treemap's
- * leaf order *is* the data order, so this never sorts.
+ * records (the renderer owns that decision — docs/design.md §17.7) and derive,
+ * per project:
+ *
+ * - `commitBand` / `commitBandIndex` / `commitBandLabel`: the commit band
+ *   (`lib/commit-bands.mjs`: `c1`…`c5`, `0`…`4`, `≤ 2 commits` …) that sets the
+ *   tile's area. A record with no `commits` (`null`, i.e. a private tile, or
+ *   absent) is in the lowest band.
+ * - `languageCategory`: the colour key, one of {@link languageCategories}'s names.
+ * - `ageDays`: information only (tooltip, panel, list). `band` is the old
+ *   recency band, kept only until the UI stops colouring by it; it drives
+ *   neither size nor, going forward, colour.
+ *
+ * Order is preserved exactly as committed (newest first); the treemap's leaf
+ * order *is* the data order, so this never sorts.
  *
  * @param {readonly object[]} records Records from data/repos.json.
  * @param {number} [now=Date.now()] Reference instant in epoch milliseconds.
@@ -115,12 +176,22 @@ export function formatSize(kilobytes) {
  */
 export function toProjects(records, now = Date.now()) {
   if (!Array.isArray(records)) throw new TypeError('records must be an array');
-  return records
-    .filter((record) => record && record.hidden !== true)
-    .map((record) => {
-      const days = ageDays(record.pushed_at, now);
-      return { ...record, ageDays: days, band: bandOf(days) };
-    });
+  const visible = records.filter((record) => record && record.hidden !== true);
+  const named = new Set(languageCategories(visible).filter((category) => category.kind === 'language').map((category) => category.name));
+  return visible.map((record) => {
+    const days = ageDays(record.pushed_at, now);
+    const band = commitBandOf(record.commits ?? 0);
+    const language = typeof record.language === 'string' && record.language !== '' ? record.language : null;
+    return {
+      ...record,
+      ageDays: days,
+      band: bandOf(days),
+      commitBand: band.id,
+      commitBandIndex: band.index,
+      commitBandLabel: band.label,
+      languageCategory: language === null ? UNKNOWN_LANGUAGE : named.has(language) ? language : OTHER_LANGUAGE,
+    };
+  });
 }
 
 /**

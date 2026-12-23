@@ -832,6 +832,15 @@ are also the share of total area each band gets: 8% / 14% / 18% / 26% / 34% on t
 × weights 1–5). The busiest tile is 5× the area of the lightest, a little under the recency model's 6×. A record
 with no count (`null`) is weighted as `c1` rather than guessed.
 
-**Not done here.** `lib/commit-bands.mjs` is not yet imported by `lib/treemap-layout.mjs` or `src/app.mjs`, and
-the build does not copy it into `dist/` until the first UI consumer lands; this task only fixes the data and the
-single source of truth the later layout/legend work reads.
+**Wiring.** `lib/treemap-layout.mjs` weights each tile by `commitWeightOf(commits)` (no recency term; a `0`, `null`,
+missing or malformed count is weight 1, so every tile keeps area), and `src/derive.mjs` derives `commitBand`
+(`c1`…`c5`), `commitBandIndex` and `commitBandLabel` per project from the same module. At `gap: 0` the tiles take
+exactly five distinct areas; with a gutter they stay ordered by band. The build copies `lib/commit-bands.mjs` into
+`dist/`. Data order stays newest push first, so Prev/Next are unchanged.
+
+**Language categories** (colour key, `src/derive.mjs`). `languageCategories(projects)` returns the ordered legend
+list: the top 8 languages by project count (ties alphabetical), then `Other` (the long tail, pooled), then
+`Unknown` (`language` null or empty). `TOP_LANGUAGE_COUNT = 8` because on today's data (17 languages + 12 unknown)
+the 8th language has 2 repos and the 9th has 1, so the cut falls on a gap rather than splitting a tie: 116 repos get
+their own colour, 9 are `Other`, 12 `Unknown`. Each project carries its `languageCategory`. The old recency `band` and
+`BAND_*` exports remain in `derive.mjs`, marked deprecated, only until the UI task removes the recency colours.
