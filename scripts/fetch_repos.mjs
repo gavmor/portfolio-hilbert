@@ -9,6 +9,8 @@
 //   5. Merge the hand-curated overlay by repo name.
 //   6. Sort by last push, newest first; ties broken by name. The treemap order IS this order.
 //   7. Attach a plain-text README excerpt (`readme_excerpt`) for public repos only.
+//   8. Attach `commits`, the commit count of the default branch, for public repos only
+//      (private records carry null; an empty repo is 0). One batched GraphQL call per chunk.
 //
 // Usage:
 //   node scripts/fetch_repos.mjs                  # write data/repos.json + data/repos.meta.json
@@ -96,6 +98,7 @@ export function normalizeRepo(raw) {
     readme_excerpt: null, // attached later by withReadmes(), public repos only
     language: raw.primaryLanguage?.name ?? null,
     stars: raw.stargazerCount ?? 0,
+    commits: null, // attached later by withCommits(), public repos only
     topics,
     created_at: raw.createdAt,
     pushed_at: raw.pushedAt,
@@ -264,6 +267,11 @@ export function validate(records) {
         throw new Error(`repo ${record.name} README excerpt is ${words} words (max ${MAX_WORDS})`);
       }
     }
+    if (record.visibility === 'public' || record.commits != null) {
+      if (!Number.isInteger(record.commits) || record.commits < 0) {
+        throw new Error(`repo ${record.name} commits must be a non-negative integer, got ${String(record.commits)}`);
+      }
+    }
     if (index > 0) {
       const previous = records[index - 1];
       const ordered =
@@ -354,6 +362,91 @@ export function withReadmes(records, readmes = {}) {
   });
 }
 
+// ------------------------------------------------------------------- commits
+//
+// `commits` is the number of commits on the default branch; docs/design.md
+// §18 bands it. `gh repo list` cannot report it, so it comes from GraphQL: one
+// aliased `repository(...)` per repo, batched into a single `gh api graphql`
+// call per chunk. An empty repo has a null `defaultBranchRef`, which is 0.
+
+const COMMIT_CHUNK = Number(process.env.COMMIT_CHUNK || 100);
+
+/**
+ * The GraphQL document that counts commits for a chunk of repos.
+ * Alias `r<i>` maps back to `names[i]`. Names are emitted as JSON string
+ * literals, which are valid GraphQL string literals, so nothing is escaped by hand.
+ *
+ * @param {string[]} names
+ * @param {string} [owner]
+ * @returns {string}
+ */
+export function commitCountQuery(names, owner = OWNER) {
+  const fields = names.map(
+    (name, index) =>
+      `r${index}: repository(owner: ${JSON.stringify(owner)}, name: ${JSON.stringify(name)}) ` +
+      '{ defaultBranchRef { target { ... on Commit { history { totalCount } } } } }',
+  );
+  return `query {\n  ${fields.join('\n  ')}\n}`;
+}
+
+/**
+ * Read a `commitCountQuery` response back into {name: count}.
+ * A null `defaultBranchRef` (empty repo) is 0; a null repository (renamed or
+ * deleted between the list and the count) is an error, never a silent 0.
+ *
+ * @param {string[]} names  the names the query was built from, same order
+ * @param {{data?: Record<string, any>}} response
+ * @returns {Record<string, number>}
+ */
+export function parseCommitCounts(names, response) {
+  const counts = {};
+  names.forEach((name, index) => {
+    const repository = response?.data?.[`r${index}`];
+    if (!repository) throw new Error(`GraphQL returned no repository for ${name}`);
+    const total = repository.defaultBranchRef?.target?.history?.totalCount ?? 0;
+    if (!Number.isInteger(total) || total < 0) {
+      throw new Error(`GraphQL returned a bad commit count for ${name}: ${String(total)}`);
+    }
+    counts[name] = total;
+  });
+  return counts;
+}
+
+/**
+ * Commit counts for the given repo names, chunked so no single query gets huge.
+ *
+ * @param {string[]} names
+ * @returns {Record<string, number>}
+ */
+export function fetchCommitCounts(names, owner = OWNER, chunkSize = COMMIT_CHUNK) {
+  const counts = {};
+  for (let start = 0; start < names.length; start += chunkSize) {
+    const chunk = names.slice(start, start + chunkSize);
+    const out = execFileSync('gh', ['api', 'graphql', '-f', `query=${commitCountQuery(chunk, owner)}`], {
+      encoding: 'utf8',
+      maxBuffer: 32 * 1024 * 1024,
+    });
+    Object.assign(counts, parseCommitCounts(chunk, JSON.parse(out)));
+  }
+  return counts;
+}
+
+/**
+ * Attach `commits` from a {name: count} map. Public records get a number (a
+ * name missing from the map is an error, not 0); everything else gets null.
+ * Array order is untouched: it is the curve order.
+ *
+ * @param {object[]} records  output of selectRepos()
+ * @param {Record<string, number>} counts
+ */
+export function withCommits(records, counts = {}) {
+  return records.map((record) => {
+    if (record.visibility !== 'public') return { ...record, commits: null };
+    if (!Object.hasOwn(counts, record.name)) throw new Error(`no commit count for public repo ${record.name}`);
+    return { ...record, commits: counts[record.name] };
+  });
+}
+
 // ------------------------------------------------------------------- plumbing
 
 function readJsonIfExists(path, fallback) {
@@ -377,10 +470,10 @@ async function main(argv) {
   // Readmes are fetched for public records only, so a private README is never
   // even read, let alone written.
   const selected = selectRepos(rawRepos, { overlay, includeForks, includeArchived });
-  const readmes = await fetchReadmes(
-    selected.filter((record) => record.visibility === 'public').map((record) => record.name),
-  );
-  const repos = validate(withReadmes(selected, readmes));
+  const publicNames = selected.filter((record) => record.visibility === 'public').map((record) => record.name);
+  const readmes = await fetchReadmes(publicNames);
+  const commits = fetchCommitCounts(publicNames);
+  const repos = validate(withCommits(withReadmes(selected, readmes), commits));
 
   const counts = {
     fetched: rawRepos.length,
@@ -392,6 +485,7 @@ async function main(argv) {
     emitted: repos.length,
     readme_excerpts: repos.filter((repo) => repo.readme_excerpt != null).length,
     readmes_missing: repos.filter((repo) => repo.readme_excerpt == null).length,
+    commits_counted: repos.filter((repo) => repo.commits != null).length,
   };
 
   const reposPath = join(ROOT, 'data', 'repos.json');
@@ -408,6 +502,8 @@ async function main(argv) {
     },
     readme_excerpt:
       'first substantive README paragraphs, plain text, 90 words / 3 paragraphs max; public repos only',
+    commits:
+      'commit count of the default branch (GraphQL history.totalCount; empty repo = 0); public repos only, null otherwise',
     counts,
   });
 

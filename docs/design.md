@@ -76,6 +76,7 @@ an array already sorted by `pushed_at` descending — *do not re-sort*. Fields u
 | `language` | meta chip; `null` → `Unknown` |
 | `pushed_at` | order (given) + recency band + all dates |
 | `created_at`, `size`, `topics`, `stars` | panel meta only |
+| `commits` | commit band (§18): area weight and legend; panel meta |
 | `html_url`, `homepage`, `live_url` | panel links |
 | `screenshots[]` (`{src, alt}`) | panel gallery; section absent when empty |
 | `visibility`, `archived`, `fork` | badges |
@@ -788,3 +789,49 @@ States
   change the mosaic: extra tiles take area from every existing tile rather than occupying spare cells, and a
   fork's neutral fill would sit next to the recency ladder.
 - Whether the page replaces or links from gavmor.github.io.
+
+---
+
+## 18. Commit-band encoding
+
+`data/repos.json` carries `commits` on every public record: the number of commits on the repo's default branch
+(`scripts/fetch_repos.mjs`, one batched `gh api graphql` call per 100 repos; an empty repo is `0`; a private
+`showPrivate` tile carries `null`). This section fixes how that count is quantised and weighted. The bands live in
+one module, [`lib/commit-bands.mjs`](../lib/commit-bands.mjs); layout, UI and tests import it and **nothing else
+restates an edge, label or weight**. It exports `COMMIT_BANDS` (`{ id, index, label, min, max, weight }` × 5),
+`COMMIT_BAND_EDGES`, `COMMIT_BAND_WEIGHTS`, `commitBandOf(commits)` and `commitWeightOf(commits)`.
+
+**Scheme: equal-count (quantile) bands, then frozen.** Not log-spaced, not human round numbers (contrast §5, where
+age gets human dates because dates mean something to a reader).
+
+- The distribution of the 137 public records (2026-12-23) is a long right tail: min 1, median 7, 90th percentile 81,
+  max 206; 15 repos have exactly 1 commit, 32 have ≤ 2, 53 have ≤ 4.
+- Log-spaced edges (×3: ≤3, 4–9, 10–27, 28–81, 82+) were the alternative. On this data they give 41 / 34 / 29 / 20 / 13
+  repos, so the legend is bottom-heavy and the top band is a handful of tiles. Quantile edges read the *same* data
+  directly and give five bands of nearly equal size, which is what a five-step colour ladder needs to be readable.
+- Edges are the 20th/40th/60th/80th percentiles (upper-inclusive), **frozen as constants**. They are deliberately
+  not recomputed on every build: that would re-colour tiles on a nightly refresh with no change to the repo.
+  Re-cut them by hand (and update this section and `test/commit-bands.test.mjs`) if the distribution drifts enough
+  that a band falls outside 60–140% of a fair share (27.4 repos) — the test enforces exactly that.
+
+| id | label | commits | weight | repos today |
+| --- | --- | --- | --- | --- |
+| `c1` | ≤ 2 commits | 0–2 | 1 | 32 |
+| `c2` | 3–5 commits | 3–5 | 2 | 28 |
+| `c3` | 6–13 commits | 6–13 | 3 | 24 |
+| `c4` | 14–37 commits | 14–37 | 4 | 26 |
+| `c5` | 38+ commits | 38+ | 5 | 27 |
+
+Edges `[2, 5, 13, 37]`. Ties make a perfect 27.4 per band impossible (a repo with 2 commits cannot be split from
+another with 2), hence 32 / 28 / 24 / 26 / 27.
+
+**Weights: 1, 2, 3, 4, 5 — linear in band rank.** Area is the band's *rank*, not the raw count: the raw count spans
+200×, and weighting by it would let two tiles swallow the stage while 100 become specks (the same reason §4 uses
+`1 + 5·exp(−age/300)` rather than age itself). Because the bands hold about the same number of repos, the weights
+are also the share of total area each band gets: 8% / 14% / 18% / 26% / 34% on today's counts (32/28/24/26/27 repos
+× weights 1–5). The busiest tile is 5× the area of the lightest, a little under the recency model's 6×. A record
+with no count (`null`) is weighted as `c1` rather than guessed.
+
+**Not done here.** `lib/commit-bands.mjs` is not yet imported by `lib/treemap-layout.mjs` or `src/app.mjs`, and
+the build does not copy it into `dist/` until the first UI consumer lands; this task only fixes the data and the
+single source of truth the later layout/legend work reads.

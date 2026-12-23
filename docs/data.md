@@ -55,6 +55,7 @@ with no duplicates.
 | `readme_excerpt` | string \| null | plain-text README summary for the panel; `null` when the repo has no usable prose, and **always `null` for private repos** (see below) |
 | `language` | string \| null | primary language |
 | `stars` | number | stargazers |
+| `commits` | number \| null | commits on the default branch (GraphQL `history.totalCount`, one batched `gh api graphql` call per 100 repos); `0` for an empty repo; non-negative integer on every public record, `null` for a private (`showPrivate`) record. Banded by `lib/commit-bands.mjs` (design §18) |
 | `topics` | string[] | sorted topic names |
 | `created_at`, `pushed_at` | string | ISO-8601 UTC; `pushed_at` drives order and colour |
 | `html_url` | string | repo URL |
