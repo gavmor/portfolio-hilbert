@@ -40,6 +40,7 @@ export const REQUIRED = [
   'src/app.css',
   'src/derive.mjs',
   'lib/treemap-layout.mjs',
+  'lib/commit-bands.mjs',
   'vendor/d3-hierarchy.js',
   'data/repos.json',
   '.nojekyll',

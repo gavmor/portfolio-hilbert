@@ -1,6 +1,6 @@
 {
   "source": "gh repo list gavmor",
-  "generated_at": "2026-12-23T04:22:47.944Z",
+  "generated_at": "2026-12-23T04:54:52.874Z",
   "ordering": "pushed_at descending, ties by name ascending",
   "filters": {
     "private": "excluded (shown only when the overlay sets showPrivate: true)",
@@ -8,6 +8,7 @@
     "archived": "included only when the overlay lists the repo"
   },
   "readme_excerpt": "first substantive README paragraphs, plain text, 90 words / 3 paragraphs max; public repos only",
+  "commits": "commit count of the default branch (GraphQL history.totalCount; empty repo = 0); public repos only, null otherwise",
   "counts": {
     "fetched": 313,
     "private_skipped": 91,
@@ -15,6 +16,7 @@
     "archived_skipped": 1,
     "emitted": 137,
     "readme_excerpts": 117,
-    "readmes_missing": 20
+    "readmes_missing": 20,
+    "commits_counted": 137
   }
 }

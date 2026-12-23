@@ -19,6 +19,7 @@
  *   tokens.css                     <- docs/design-tokens.css (single source)
  *   src/{app.mjs,app.css,derive.mjs}
  *   lib/treemap-layout.mjs         <- the tested layout module, unchanged
+ *   lib/commit-bands.mjs           <- the commit bands the layout and derive import
  *   vendor/d3-hierarchy.js         <- the ES build the import map points at
  *   data/{repos.json,repos.meta.json}
  *   .nojekyll
@@ -121,6 +122,7 @@ async function main() {
   await copy('favicon.svg');
   await copy('src');
   await copy('lib/treemap-layout.mjs');
+  await copy('lib/commit-bands.mjs');
   await copy('data/repos.json');
   if (meta) await copy('data/repos.meta.json');
   await copy('docs/design-tokens.css', 'tokens.css');
@@ -143,6 +145,7 @@ async function main() {
     'src/app.css',
     'src/derive.mjs',
     'lib/treemap-layout.mjs',
+    'lib/commit-bands.mjs',
     ...VENDORED.map((dependency) => dependency.to),
     'data/repos.json',
   ];

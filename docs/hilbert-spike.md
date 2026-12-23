@@ -3,7 +3,7 @@
 > **Historical — not shipping documentation.** This spike was written for the
 > Hilbert-curve tiling that `lib/hilbert-layout.mjs` implemented at the time.
 > That module, its `4^order` cell lattice, its empty tail and its drawn curve have
-> all been removed: the page now ships a recency-weighted squarified treemap
+> all been removed: the page now ships a weighted squarified treemap
 > (`lib/treemap-layout.mjs`), and [`treemap-spike.md`](./treemap-spike.md) records
 > why the curve was dropped. Nothing below describes current behaviour. It is kept
 > because it documents the library comparison itself — a curve-shaped project

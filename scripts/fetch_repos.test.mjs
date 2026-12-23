@@ -10,7 +10,17 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { dataDrift, normalizeRepo, selectRepos, sortRepos, validate, withReadmes } from './fetch_repos.mjs';
+import {
+  commitCountQuery,
+  dataDrift,
+  normalizeRepo,
+  parseCommitCounts,
+  selectRepos,
+  sortRepos,
+  validate,
+  withCommits,
+  withReadmes,
+} from './fetch_repos.mjs';
 import { countWords, MAX_WORDS } from './readme_excerpt.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -44,6 +54,7 @@ test('normalizeRepo maps GitHub fields to the portfolio record shape', () => {
     readme_excerpt: null,
     language: 'Python',
     stars: 3,
+    commits: null,
     topics: ['a', 'b'],
     created_at: '2020-01-01T00:00:00Z',
     pushed_at: '2024-01-01T00:00:00Z',
@@ -135,6 +146,66 @@ test('validate refuses an excerpt over the word cap', () => {
   assert.throws(() => validate([{ ...repo, readme_excerpt: tooLong }]), /max 90/);
 });
 
+test('commitCountQuery aliases one repository() per name with the history totalCount selection', () => {
+  const query = commitCountQuery(['alpha', 'we"ird'], 'gavmor');
+  assert.match(query, /r0: repository\(owner: "gavmor", name: "alpha"\)/);
+  assert.match(query, /r1: repository\(owner: "gavmor", name: "we\\"ird"\)/);
+  assert.equal((query.match(/defaultBranchRef \{ target \{ \.\.\. on Commit \{ history \{ totalCount \} \} \} \}/g) || []).length, 2);
+});
+
+test('parseCommitCounts reads totals back by alias, and an empty repo (null defaultBranchRef) is 0', () => {
+  const counts = parseCommitCounts(['alpha', 'empty', 'beta'], {
+    data: {
+      r0: { defaultBranchRef: { target: { history: { totalCount: 42 } } } },
+      r1: { defaultBranchRef: null },
+      r2: { defaultBranchRef: { target: { history: { totalCount: 1 } } } },
+    },
+  });
+  assert.deepEqual(counts, { alpha: 42, empty: 0, beta: 1 });
+});
+
+test('parseCommitCounts refuses a missing repository or a malformed count', () => {
+  assert.throws(() => parseCommitCounts(['gone'], { data: { r0: null } }), /no repository for gone/);
+  assert.throws(() => parseCommitCounts(['x'], { data: {} }), /no repository for x/);
+  assert.throws(
+    () => parseCommitCounts(['x'], { data: { r0: { defaultBranchRef: { target: { history: { totalCount: -2 } } } } } }),
+    /bad commit count for x/,
+  );
+});
+
+test('withCommits attaches counts to public repos, null to private, and keeps the order', () => {
+  const overlay = { repos: { secret: { blurb: 'A case study.', showPrivate: true } } };
+  const selected = selectRepos(
+    [
+      raw('older', { pushedAt: '2023-01-01T00:00:00Z' }),
+      raw('newer', { pushedAt: '2025-01-01T00:00:00Z' }),
+      raw('secret', { isPrivate: true, visibility: 'PRIVATE', pushedAt: '2024-01-01T00:00:00Z' }),
+    ],
+    { overlay },
+  );
+  const attached = withCommits(selected, { older: 7, newer: 0, secret: 999 });
+  assert.deepEqual(attached.map((r) => r.name), selected.map((r) => r.name));
+  assert.deepEqual(attached.map((r) => r.name), ['newer', 'secret', 'older']);
+  const byName = Object.fromEntries(attached.map((r) => [r.name, r]));
+  assert.equal(byName.older.commits, 7);
+  assert.equal(byName.newer.commits, 0);
+  assert.equal(byName.secret.commits, null, 'a private record never gets a count');
+  assert.equal(selected[0].commits, null, 'the input records are not mutated');
+  assert.doesNotThrow(() => validate(attached));
+});
+
+test('withCommits refuses a public repo with no count rather than inventing one', () => {
+  assert.throws(() => withCommits(selectRepos([raw('alpha')]), {}), /no commit count for public repo alpha/);
+});
+
+test('validate refuses a public record whose commits is missing, negative or fractional', () => {
+  const [repo] = withCommits(selectRepos([raw('alpha')]), { alpha: 3 });
+  assert.doesNotThrow(() => validate([repo]));
+  for (const commits of [null, undefined, -1, 2.5, '3']) {
+    assert.throws(() => validate([{ ...repo, commits }]), /commits must be a non-negative integer/, String(commits));
+  }
+});
+
 test('forks are excluded by default and flagged when included', () => {
   const forked = raw('a-fork', { isFork: true });
   assert.deepEqual(selectRepos([raw('mine'), forked]).map((r) => r.name), ['mine']);
@@ -195,7 +266,7 @@ test('sortRepos is stable and does not depend on input order', () => {
 });
 
 test('validate rejects duplicate names and misordered output', () => {
-  const ok = selectRepos([raw('a'), raw('b')]);
+  const ok = withCommits(selectRepos([raw('a'), raw('b')]), { a: 1, b: 2 });
   assert.doesNotThrow(() => validate(ok));
   assert.throws(() => validate([ok[1], ok[0]]), /not ordered/);
   assert.throws(() => validate([ok[0], { ...ok[0] }]), /duplicate/);
@@ -214,6 +285,7 @@ test('committed data/repos.json holds only public, non-fork repos, newest push f
       Object.keys(repo).sort(),
       [
         'archived',
+        'commits',
         'created_at',
         'curated',
         'description',

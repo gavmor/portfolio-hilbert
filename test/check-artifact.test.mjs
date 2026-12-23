@@ -10,6 +10,7 @@ const record = (overrides = {}) => ({
   name: 'demo',
   description: 'a demo repo',
   language: 'JavaScript',
+  commits: 12,
   pushed_at: '2026-12-09T00:00:00Z',
   created_at: '2026-01-01T00:00:00Z',
   html_url: 'https://github.com/gavmor/demo',

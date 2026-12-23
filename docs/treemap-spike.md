@@ -2,6 +2,8 @@
 
 Gavin's decision: **replace the Hilbert-curve tiling with a squarified treemap.** Prototypes: `docs/prototypes/mosaic-preview.html` and `docs/prototypes/treemap-preview.html` (open through a static server from the repo root; both read `data/repos.json` and the treemap one imports `node_modules/d3-hierarchy`).
 
+> **Historical.** This records the decision and the numbers at the time, when the treemap was weighted by push recency. The shipped page now sizes tiles by commit-count band and colours them by primary language (see [`design.md`](./design.md) §18); the "weighted by recency" lines below describe the prototype, not current behaviour.
+
 ## Why the curve was wrong
 
 A Hilbert curve only tiles squares of `2^k × 2^k`, so 126 projects need `4^4 = 256` cells: 49% of the canvas was empty, in one contiguous dead region at the end of the curve.

@@ -8,6 +8,7 @@ const record = (overrides = {}) => ({
   name: 'demo',
   description: 'a demo repo',
   language: 'JavaScript',
+  commits: 12,
   pushed_at: '2026-12-09T00:00:00Z',
   created_at: '2026-01-01T00:00:00Z',
   html_url: 'https://github.com/gavmor/demo',
@@ -26,6 +27,32 @@ test('the committed data passes the build gate', () => {
   assert.deepEqual(verdict.problems, []);
   assert.equal(verdict.ok, true);
   assert.equal(verdict.count, 137); // tracks data/repos.json; update with the data
+});
+
+test('every public record in the committed data carries a non-negative integer commits', () => {
+  const records = JSON.parse(readFileSync(new URL('../data/repos.json', import.meta.url), 'utf8'));
+  const publicRecords = records.filter((entry) => entry.visibility === 'public');
+  assert.ok(publicRecords.length > 0);
+  for (const entry of publicRecords) {
+    assert.ok(Number.isInteger(entry.commits) && entry.commits >= 0, `${entry.name}: ${entry.commits}`);
+  }
+});
+
+test('a public record with a missing, negative, fractional or non-numeric commits fails the build', () => {
+  for (const commits of [undefined, null, -1, 1.5, '12', NaN]) {
+    const verdict = validateSiteData([record({ commits })]);
+    assert.equal(verdict.ok, false, `commits=${String(commits)}`);
+    assert.match(verdict.problems.join('\n'), /commits must be a non-negative integer/);
+  }
+});
+
+test('commits of zero (an empty repo) is valid', () => {
+  assert.equal(validateSiteData([record({ commits: 0 })]).ok, true);
+});
+
+test('a private opt-in tile needs no commit count, but a malformed one still fails', () => {
+  assert.equal(validateSiteData([record({ visibility: 'private', curated: true, commits: null })]).ok, true);
+  assert.equal(validateSiteData([record({ visibility: 'private', curated: true, commits: -3 })]).ok, false);
 });
 
 test('a private repo without an overlay opt-in fails the build', () => {

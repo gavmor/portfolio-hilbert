@@ -48,6 +48,15 @@ function checkShape(record, index) {
   if (!Array.isArray(record.screenshots)) {
     problems.push(`record ${index} (${record.name ?? 'unnamed'}): screenshots must be an array`);
   }
+  // Public records carry the commit count the area/colour bands are cut from
+  // (lib/commit-bands.mjs). A private tile has none, so null is fine there.
+  if (record.visibility === 'public' || record.commits != null) {
+    if (!Number.isInteger(record.commits) || record.commits < 0) {
+      problems.push(
+        `record ${index} (${record.name ?? 'unnamed'}): commits must be a non-negative integer, got ${String(record.commits)}`,
+      );
+    }
+  }
   return problems;
 }
 
@@ -58,7 +67,8 @@ function checkShape(record, index) {
  * - never a private record unless the overlay opted it in (`curated: true` via
  *   `showPrivate`), because that is the only path that carries a safe blurb;
  * - never a fork or an archived repo in a default build;
- * - ordered by `pushed_at` descending, since the order *is* the treemap order.
+ * - ordered by `pushed_at` descending, since the order *is* the treemap order;
+ * - `commits` is a non-negative integer on every public record.
  *
  * @param {unknown} records Parsed data/repos.json.
  * @param {object|null} [meta] Parsed data/repos.meta.json, when present.

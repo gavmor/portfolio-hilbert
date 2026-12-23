@@ -2,7 +2,8 @@
  * The portfolio page (gavmor/portfolio-hilbert#1).
  *
  * Loads the generated `data/repos.json`, lays the records out as a
- * recency-weighted squarified treemap with `lib/treemap-layout.mjs`, and
+ * squarified treemap with `lib/treemap-layout.mjs` (tile area = the project's
+ * commit band, colour = its primary language), and
  * implements the interactions, accessibility model and responsive behaviour
  * specified in `docs/design.md`.
  *
@@ -18,7 +19,8 @@
  */
 
 import { layoutItems } from '../lib/treemap-layout.mjs';
-import { toProjects, bandCounts, relDate, absDate, formatSize, BAND_LABELS } from './derive.mjs';
+import { COMMIT_BANDS } from '../lib/commit-bands.mjs';
+import { toProjects, languageCategories, commitBandCounts, relDate, absDate, formatSize } from './derive.mjs';
 
 const DATA_URL = './data/repos.json';
 const META_URL = './data/repos.meta.json';
@@ -37,6 +39,7 @@ const FONT_MIN = 11;              // px: keeps the glyph legible on the smallest
 const FONT_MAX = 18;              // px: beyond this the letter dominates the colour
 const SMALL_TILE_SIDE = 26;       // px: tiny tiles get the 2px radius
 const TOOLTIP_MIN_SIDE = 28;      // px: no hover tooltip over a tile too small to aim at
+const SIZE_GLYPH_UNIT = 6;        // px: side of the size-key square for the lightest band (area ∝ band weight)
 
 const el = {
   stage: document.getElementById('stage'),
@@ -44,6 +47,8 @@ const el = {
   grid: document.getElementById('grid'),
   legend: document.getElementById('legend'),
   legendItems: document.getElementById('legend-items'),
+  sizeItems: document.getElementById('size-items'),
+  sizeGroup: document.getElementById('legend-sizes'),
   caption: document.getElementById('caption'),
   list: document.getElementById('list'),
   tooltip: document.getElementById('tip'),
@@ -75,6 +80,8 @@ const finePointer = matchMedia('(hover: hover) and (pointer: fine)');
 const state = {
   status: 'loading',    // loading | ready | empty | error
   projects: [],
+  categories: [],       // derive.languageCategories: the legend and palette key
+  colorKeys: new Map(), // category name -> CSS token key ('1'…'8', 'other', 'unknown')
   meta: null,
   cells: [],            // per-project { item, index, x, y, w, h } from the layout
   canvasWidth: 0,       // the width the current cells were laid out for
@@ -111,9 +118,48 @@ function setStatus(message) {
   el.status.textContent = message;
 }
 
-const accountFor = (project) => `${project.name}, ${project.language || 'unknown language'}, pushed ${relDate(project.ageDays)}, ${project.visibility}`;
+/** The language as text: the real language, or a plain statement that there is none. */
+const languageOf = (project) => project.language || 'unknown language';
+
+/** The one phrase for a tile's commit band, e.g. `6–13 commits`. */
+const commitsOf = (project) => project.commitBandLabel;
+
+/** Everything a tile or row says in words; the order puts the name first (the e2e suite splits on it). */
+const accountFor = (project) => `${project.name}, ${languageOf(project)}, ${commitsOf(project)}, pushed ${relDate(project.ageDays)}, ${project.visibility}`;
+
+/** The live-region sentence for moving to or opening a project. */
+const announcementFor = (project, index) => `Project ${index + 1} of ${state.projects.length}, ${project.name}, ${languageOf(project)}, ${commitsOf(project)}, pushed ${relDate(project.ageDays)}`;
 
 const visibilityLabel = (project) => (project.visibility === 'private' ? 'Private' : 'Public');
+
+/* ---------- the palette ---------- */
+
+/**
+ * Which colour token a category takes. The named languages take --lang-1…N in
+ * legend order (the order derive.languageCategories returns them), `Other` and
+ * `Unknown` take their own neutral tokens. The values live in the design
+ * tokens (docs/design-tokens.css), one set per theme; this only picks the key.
+ */
+function assignColorKeys(categories) {
+  const keys = new Map();
+  let slot = 0;
+  for (const category of categories) {
+    if (category.kind === 'unknown') keys.set(category.name, 'unknown');
+    else if (category.kind === 'other') keys.set(category.name, 'other');
+    else keys.set(category.name, String((slot += 1)));
+  }
+  return keys;
+}
+
+const colorKeyOf = (project) => state.colorKeys.get(project.languageCategory) ?? 'other';
+
+/** A swatch painted with a category's colour; decoration only, so hidden from AT. */
+function swatchFor(key, className = 'swatch') {
+  const swatch = node('span', className);
+  swatch.dataset.lang = key;
+  swatch.setAttribute('aria-hidden', 'true');
+  return swatch;
+}
 
 /* ---------- the canvas ---------- */
 
@@ -166,7 +212,8 @@ function buildTiles() {
     const button = node('button', 'tile');
     button.type = 'button';
     button.dataset.index = String(index);
-    button.dataset.band = String(project.band);
+    button.dataset.lang = colorKeyOf(project);
+    button.dataset.commits = project.commitBand;
     button.dataset.featured = String(project.featured === true);
     button.dataset.fork = String(project.fork === true);
     button.dataset.selected = 'false';
@@ -229,9 +276,7 @@ function buildList() {
     button.dataset.index = String(index);
     button.setAttribute('aria-label', accountFor(project));
 
-    const swatch = node('span', `swatch swatch-${project.band}`);
-    swatch.setAttribute('aria-hidden', 'true');
-    swatch.style.background = `var(--cell-${project.band})`;
+    const swatch = swatchFor(colorKeyOf(project));
 
     const main = node('span', 'row-main');
     main.appendChild(node('span', 'row-name', project.name));
@@ -240,7 +285,7 @@ function buildList() {
     const meta = node('span', 'row-meta');
     meta.appendChild(document.createTextNode(project.language || 'Unknown'));
     meta.appendChild(document.createElement('br'));
-    meta.appendChild(document.createTextNode(relDate(project.ageDays)));
+    meta.appendChild(document.createTextNode(`${commitsOf(project)} · ${relDate(project.ageDays)}`));
 
     button.append(swatch, main, meta);
     li.appendChild(button);
@@ -251,40 +296,57 @@ function buildList() {
   el.list.replaceChildren(fragment);
 }
 
+/** What the legend adds to a category's name, in words, for the long-tail and no-language buckets. */
+const CATEGORY_NOTES = Object.freeze({
+  other: 'languages outside the most common',
+  unknown: 'no language detected',
+});
+
+function legendItem(swatch, name, count, sentence) {
+  const li = node('li');
+  // The visual label is decoration; the sentence is what a screen reader reads (§4.4).
+  const label = node('span', 'legend-label', name);
+  label.setAttribute('aria-hidden', 'true');
+  const countNode = node('span', 'legend-count', String(count));
+  countNode.setAttribute('aria-hidden', 'true');
+  li.append(swatch, label, countNode, node('span', 'sr-only', sentence));
+  return li;
+}
+
+const plural = (count, noun) => `${count} ${noun}${count === 1 ? '' : 's'}`;
+
 function paintLegend() {
-  const counts = bandCounts(state.projects);
-  const fragment = document.createDocumentFragment();
+  // Colour key: one entry per language category, in the order derive returns them.
+  const languages = document.createDocumentFragment();
+  for (const category of state.categories) {
+    const note = CATEGORY_NOTES[category.kind];
+    const sentence = `${category.name}${note ? ` (${note})` : ''}: ${plural(category.count, 'project')}`;
+    languages.appendChild(legendItem(swatchFor(state.colorKeys.get(category.name)), category.name, category.count, sentence));
+  }
+  el.legendItems.replaceChildren(languages);
 
-  counts.forEach((count, index) => {
-    const band = index + 1;
-    const li = node('li');
-
-    // The visual label is decoration; the sentence is what a screen reader reads (§4.4).
-    const swatch = node('span', 'swatch');
-    swatch.setAttribute('aria-hidden', 'true');
-    swatch.style.background = `var(--cell-${band})`;
-
-    const label = node('span', 'legend-label', BAND_LABELS[index]);
-    label.setAttribute('aria-hidden', 'true');
-
-    const countNode = node('span', 'legend-count', String(count));
-    countNode.setAttribute('aria-hidden', 'true');
-
-    const sentence = node('span', 'sr-only', `${BAND_LABELS[index]}: ${count} project${count === 1 ? '' : 's'}`);
-
-    li.append(swatch, label, countNode, sentence);
-    fragment.appendChild(li);
+  // Size key: the five commit bands, smallest first, each glyph at that band's area.
+  const counts = commitBandCounts(state.projects);
+  const sizes = document.createDocumentFragment();
+  COMMIT_BANDS.forEach((band, index) => {
+    const glyph = node('span', 'size-glyph');
+    glyph.setAttribute('aria-hidden', 'true');
+    const side = Math.round(SIZE_GLYPH_UNIT * Math.sqrt(band.weight));   // area ∝ weight
+    glyph.style.width = `${side}px`;
+    glyph.style.height = `${side}px`;
+    const sentence = `${band.label}: ${plural(counts[index], 'project')}, ${band.weight} times the smallest tile's area`;
+    sizes.appendChild(legendItem(glyph, band.label, counts[index], sentence));
   });
+  el.sizeItems.replaceChildren(sizes);
 
-  el.legendItems.replaceChildren(fragment);
   el.legend.hidden = false;
 }
 
 function paintCaption() {
   const stamp = state.meta?.generated_at ?? state.projects[0]?.pushed_at;
   const asOf = stamp ? ` · data as of ${absDate(stamp)}` : '';
-  const count = `${state.projects.length} project${state.projects.length === 1 ? '' : 's'}`;
-  el.caption.textContent = `${count} · tile area weighted by recency, newest ≈ 6× the oldest${asOf}`;
+  const count = plural(state.projects.length, 'project');
+  el.caption.textContent = `${count} · tile area is the commit-count band · colour is the primary language${asOf}`;
 }
 
 /* ---------- states (§12) ---------- */
@@ -359,6 +421,8 @@ async function load() {
 
     state.meta = metaResponse?.ok ? await metaResponse.json() : null;
     state.projects = toProjects(records, Date.now());
+    state.categories = languageCategories(state.projects);
+    state.colorKeys = assignColorKeys(state.categories);
     state.cursor = Math.min(state.cursor, Math.max(0, state.projects.length - 1));
 
     if (state.projects.length === 0) {
@@ -390,7 +454,7 @@ function showTooltip(button) {
   description.classList.toggle('is-empty', !project.description);
 
   el.tooltip.querySelector('.tip-meta').textContent =
-    `${project.language || 'Unknown'} · pushed ${relDate(project.ageDays)} · ${visibilityLabel(project)}`;
+    `${project.language || 'Unknown'} · ${commitsOf(project)} · pushed ${relDate(project.ageDays)} · ${visibilityLabel(project)}`;
 
   el.tooltip.dataset.open = 'true';
 
@@ -437,13 +501,22 @@ function chip(text, className) {
   return node('span', className ? `chip ${className}` : 'chip', text);
 }
 
+/** The panel's commit line: the band that sets the tile's area, and the count behind it when there is one. */
+function commitFact(project) {
+  if (typeof project.commits !== 'number') return `${commitsOf(project)} band (the exact count is not published)`;
+  return `${plural(project.commits, 'commit')} · band ${project.commitBandIndex + 1} of ${COMMIT_BANDS.length}, ${commitsOf(project)}`;
+}
+
 function fillPanel(project, index) {
   el.panelTitle.textContent = project.name;
 
   const body = document.createDocumentFragment();
 
   const chips = node('div', 'chips');
-  chips.appendChild(chip(project.language || 'Unknown'));
+  const languageChip = chip(project.language || 'Unknown', 'chip-language');
+  languageChip.prepend(swatchFor(colorKeyOf(project), 'swatch chip-swatch'));
+  chips.appendChild(languageChip);
+  chips.appendChild(chip(commitsOf(project)));
   if (project.visibility === 'private') chips.appendChild(chip('Private', 'is-private'));
   if (project.stars > 0) chips.appendChild(chip(`★ ${project.stars}`));
   if (project.archived) chips.appendChild(chip('Archived'));
@@ -513,10 +586,13 @@ function fillPanel(project, index) {
     meta.appendChild(row);
   }
   const facts = node('div');
-  facts.appendChild(node('dt', null, 'Created'));
-  const factsValue = node('dd', null, `${absDate(project.created_at)} · ${formatSize(project.size)}`);
-  facts.appendChild(factsValue);
+  facts.appendChild(node('dt', null, 'Commits'));
+  facts.appendChild(node('dd', null, commitFact(project)));
   meta.appendChild(facts);
+  const created = node('div');
+  created.appendChild(node('dt', null, 'Created'));
+  created.appendChild(node('dd', null, `${absDate(project.created_at)} · ${formatSize(project.size)}`));
+  meta.appendChild(created);
   body.appendChild(meta);
 
   el.panelBody.replaceChildren(body);
@@ -562,7 +638,7 @@ function openPanel(index, { opener = null, focus = true } = {}) {
   paintSelection();
   if (focus) el.panelTitle.focus({ preventScroll: true });
 
-  announce(`Project ${index + 1} of ${state.projects.length}, ${project.name}, ${project.language || 'unknown language'}, pushed ${relDate(project.ageDays)}`);
+  announce(announcementFor(project, index));
 }
 
 function closePanel({ returnFocus = true } = {}) {
@@ -655,9 +731,7 @@ function moveCursor(index) {
   const button = state.tiles[clamped]?.button;
   button?.focus();
   const project = state.projects[clamped];
-  if (project) {
-    announce(`Project ${clamped + 1} of ${state.projects.length}, ${project.name}, ${project.language || 'unknown language'}, pushed ${relDate(project.ageDays)}`);
-  }
+  if (project) announce(announcementFor(project, clamped));
 }
 
 /* A tap that misses a small tile is resolved to the nearest cell centre, so no
