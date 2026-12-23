@@ -1,6 +1,6 @@
 {
   "source": "gh repo list gavmor",
-  "generated_at": "2026-12-11T17:08:14.888Z",
+  "generated_at": "2026-12-23T04:22:47.944Z",
   "ordering": "pushed_at descending, ties by name ascending",
   "filters": {
     "private": "excluded (shown only when the overlay sets showPrivate: true)",
@@ -9,12 +9,12 @@
   },
   "readme_excerpt": "first substantive README paragraphs, plain text, 90 words / 3 paragraphs max; public repos only",
   "counts": {
-    "fetched": 299,
-    "private_skipped": 90,
-    "forks_skipped": 81,
+    "fetched": 313,
+    "private_skipped": 91,
+    "forks_skipped": 84,
     "archived_skipped": 1,
-    "emitted": 127,
-    "readme_excerpts": 107,
+    "emitted": 137,
+    "readme_excerpts": 117,
     "readmes_missing": 20
   }
 }
