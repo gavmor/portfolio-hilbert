@@ -13,7 +13,7 @@ node scripts/fetch_repos.mjs
 pnpm test                 # rules + the committed file
 ```
 
-`pnpm data` regenerates the file, `pnpm test` runs the suite (see `package.json`).
+`pnpm data` regenerates the file, including each public repo's `commits` (one batched GraphQL call per 100 repos, via `gh api graphql`); `pnpm test` runs the suite (see `package.json`).
 
 Flags: `--include-forks` (forks carry `fork: true` so the UI can dim them), `--include-archived`,
 `--check` (exit 1 if the committed file no longer matches GitHub — useful in CI).
@@ -57,7 +57,7 @@ with no duplicates.
 | `stars` | number | stargazers |
 | `commits` | number \| null | commits on the default branch (GraphQL `history.totalCount`, one batched `gh api graphql` call per 100 repos); `0` for an empty repo; non-negative integer on every public record, `null` for a private (`showPrivate`) record. Banded by `lib/commit-bands.mjs` (design §18) |
 | `topics` | string[] | sorted topic names |
-| `created_at`, `pushed_at` | string | ISO-8601 UTC; `pushed_at` drives order and colour |
+| `created_at`, `pushed_at` | string | ISO-8601 UTC; `pushed_at` drives order only (and the "pushed …" text); it does not affect size or colour |
 | `html_url` | string | repo URL |
 | `size` | number | kilobytes, GitHub's `diskUsage` |
 | `homepage` | string \| null | GitHub's homepage field |
@@ -68,7 +68,7 @@ with no duplicates.
 | `featured`, `hidden` | boolean | overlay; the renderer decides what to do with them |
 | `curated` | boolean | true when the overlay touched this record |
 
-Recency-based values (`days since push`, colour stops) are deliberately **not** in the data file:
+Date-relative values (`days since push`, "pushed 3 months ago") are deliberately **not** in the data file:
 they are a function of the build date and would make every refresh a noisy diff. Compute them at
 render time from `pushed_at`.
 

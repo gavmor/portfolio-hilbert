@@ -2,7 +2,7 @@
 
 Status: **shipped**. Source of truth for requirements: [issue #1](https://github.com/gavmor/portfolio-hilbert/issues/1),
 amended once. The issue asked for a Hilbert-curve tiling; that was built, measured and dropped in favour of a
-recency-weighted squarified treemap, because the curve needed 256 cells for 126 projects and left 49% of the canvas
+weighted squarified treemap, because the curve needed 256 cells for 126 projects and left 49% of the canvas
 empty ([`treemap-spike.md`](./treemap-spike.md) has the numbers). **This document describes the treemap page that
 ships.** [`hilbert-spike.md`](./hilbert-spike.md) is the historical library comparison from the abandoned approach
 and does not describe current behaviour.
@@ -124,7 +124,7 @@ document re-derives geometry — if the page and this text ever disagree, the mo
 
 **Area is the commit band.** Weight is `commitWeightOf(commits)`, 1–5 by the five bands of §18, so the busiest tile
 is 5× the area of the lightest. Push date is not an input: it orders the tiles and appears as text. (The earlier
-`1 + 5·exp(−ageDays / 300)` recency curve was retired; `RECENCY_DECAY_DAYS` no longer exists.)
+`1 + 5·exp(−ageDays / 300)` age curve was retired; `RECENCY_DECAY_DAYS` no longer exists.)
 
 **The mosaic fills the stage.** There is no empty tail, no reserved region and no dead corner: `gap` is a gutter
 *between* neighbours only, so the outer edge sits flush against the stage (§4.1). Squares are the target, not the
@@ -143,7 +143,7 @@ the shipped geometry, not a contract. The 4px gutter costs about 8% of the stage
 
 **Order.** `cell.index` is the position in the input list — cell `i` is always `items[i]`, wherever the squarifier
 put it. `data/repos.json` arrives sorted by `pushed_at` descending and is never re-sorted (§3), so index order is
-recency order: index 0 is the newest push, index N−1 the oldest. **Visual neighbours are not sequence neighbours**
+push-date order: index 0 is the newest push, index N−1 the oldest. **Visual neighbours are not sequence neighbours**
 in a treemap, which is why Prev/Next and the arrow keys step by index, and why the live region names the position
 (§10).
 
@@ -376,7 +376,7 @@ Panel content, in order (sections that have no data are omitted, never rendered 
                           ▼ prev / next
 ```
 
-- **Prev / next.** Two 44×44 icon buttons pinned to the panel footer: step in recency order (`index − 1`,
+- **Prev / next.** Two 44×44 icon buttons pinned to the panel footer: step in push-date order (newest first) (`index − 1`,
   `index + 1`) wherever those tiles sit in the mosaic, disabled at the ends, `aria-label="Previous project: <name>"`. This is what makes the panel
   usable on a phone, where a tile can be 10px wide. Relative date and screenshots update in place.
 - **Screenshots.** Only when `screenshots.length > 0`: 16:9 frames, `border-radius: 4px`, 1px `--rule`,
@@ -400,8 +400,8 @@ The grid is **one tab stop**. 126 tab stops would trap keyboard users between th
 | Key | Action |
 | --- | --- |
 | `Tab` | enters the grid on the current cursor tile (initially index 0, the newest) |
-| `→` / `↓` | next project in recency order (index + 1) |
-| `←` / `↑` | previous project in recency order (index − 1) |
+| `→` / `↓` | next project in push-date order (newest first) (index + 1) |
+| `←` / `↑` | previous project in push-date order (newest first) (index − 1) |
 | `Home` / `End` | first (newest) / last (oldest) |
 | `Enter` / `Space` | open the detail panel |
 | `Esc` | close the panel, or leave the grid back to the header |
@@ -741,13 +741,13 @@ Interaction
 
 - [ ] Hover: ring + 6% brightness, 120ms tooltip delay, tooltip flips at the top edge, `aria-hidden`.
 - [ ] Click/tap opens panel without moving tiles; Esc, ×, scrim (mobile) and same-tile-again all close it.
-- [ ] Prev/next steppers move in recency order and update in place; disabled at the ends.
+- [ ] Prev/next steppers move in push-date order (newest first) and update in place; disabled at the ends.
 - [ ] Phone: near-miss taps still open the nearest tile (nearest cell centre); no horizontal scroll; sheet ≤85vh
       and scroll-locked.
 
 Accessibility
 
-- [ ] Grid is one tab stop; arrows/Home/End move in index (recency) order; live region announces position.
+- [ ] Grid is one tab stop; arrows/Home/End move in index (push-date) order; live region announces position.
 - [ ] Focus returns to the originating tile/row on close.
 - [ ] List view toggles without losing order, and works with JS disabled via the `<noscript>` path.
 - [ ] `prefers-reduced-motion` removes transforms and the shimmer.
@@ -768,12 +768,12 @@ States
    `--accent #355e4c`) so the portfolio reads as the same site as the blog.
 2. **Theme.** System light/dark only; no in-page toggle in v1 (matches the blog).
 3. **Fill = primary language.** Colour is categorical (top 8 languages, `Other`, `Unknown`); area is the commit
-   band (§18). Recency colour bands were retired: push date stays in the tooltip, list, panel and accessible name
+   band (§18). Age-based colour bands were retired: push date stays in the tooltip, list, panel and accessible name
    as information only.
 4. **Five commit bands, not a continuous ramp** — see §18 for the edges and why they are frozen quantiles.
 5. **Area is the commit band.** The issue asked for a space-filling-curve tiling, which gave every project the
    same cell and therefore no visual weight; Gavin replaced it with a weighted treemap. Area first followed
-   recency and now follows commit volume (§18); colour is the primary language. The comparison that justified
+   push age and now follows commit volume (§18); colour is the primary language. The comparison that justified
    the swap is in [`treemap-spike.md`](./treemap-spike.md).
 6. **Every cell is a project.** With the curve went the lattice and its empty tail: 126 records fill the stage,
    and the 4px gutter is the only space that is not a tile.
@@ -840,7 +840,7 @@ another with 2), hence 32 / 28 / 24 / 26 / 27.
 200×, and weighting by it would let two tiles swallow the stage while 100 become specks (the same reason §4 uses
 `1 + 5·exp(−age/300)` rather than age itself). Because the bands hold about the same number of repos, the weights
 are also the share of total area each band gets: 8% / 14% / 18% / 26% / 34% on today's counts (32/28/24/26/27 repos
-× weights 1–5). The busiest tile is 5× the area of the lightest, a little under the recency model's 6×. A record
+× weights 1–5). The busiest tile is 5× the area of the lightest, a little under the retired age-based model's 6×. A record
 with no count (`null`) is weighted as `c1` rather than guessed.
 
 **Wiring.** `lib/treemap-layout.mjs` weights each tile by `commitWeightOf(commits)` (no recency term; a `0`, `null`,
@@ -853,6 +853,6 @@ exactly five distinct areas; with a gutter they stay ordered by band. The build 
 list: the top 8 languages by project count (ties alphabetical), then `Other` (the long tail, pooled), then
 `Unknown` (`language` null or empty). `TOP_LANGUAGE_COUNT = 8` because on today's data (17 languages + 12 unknown)
 the 8th language has 2 repos and the 9th has 1, so the cut falls on a gap rather than splitting a tie: 116 repos get
-their own colour, 9 are `Other`, 12 `Unknown`. Each project carries its `languageCategory`. The recency `band`
+their own colour, 9 are `Other`, 12 `Unknown`. Each project carries its `languageCategory`. The old age `band`
 and `BAND_*` exports are gone from `derive.mjs`; colour is keyed to these categories (§5), and `commitBandCounts`
 feeds the size key.

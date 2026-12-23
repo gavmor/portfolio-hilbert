@@ -25,6 +25,9 @@ const projects = toProjects(records, Date.now());
 const categories = languageCategories(projects);
 const expected = projects.map((project) => project.name);
 
+/** pushed_at straight from the data file, keyed by project name. */
+const pushedAt = new Map(records.map((record) => [record.name, Date.parse(record.pushed_at)]));
+
 /** `src/app.mjs`'s GAP: the layout's gutter, and what the geometry check uses. */
 const GAP = 4;
 
@@ -93,6 +96,15 @@ test.describe('the treemap renders the data', () => {
 
     const names = await page.locator('.tile').evaluateAll((tiles) => tiles.map((tile) => tile.getAttribute('aria-label').split(',')[0]));
     expect(names).toEqual(expected);
+
+    // The order is pushed_at descending, checked against the raw data file and
+    // not against derive's own output: encoding size and colour by commits and
+    // language must not have changed the sequence.
+    const pushes = names.map((name) => pushedAt.get(name));
+    pushes.forEach((time, index) => {
+      expect(Number.isNaN(time), `${names[index]} has a pushed_at`).toBe(false);
+      if (index > 0) expect(time, `${names[index]} is not newer than ${names[index - 1]}`).toBeLessThanOrEqual(pushes[index - 1]);
+    });
 
     // The DOM order is still the data order (newest first), which is what
     // Prev/Next and the arrow keys walk.
@@ -295,6 +307,10 @@ test.describe('desktop interaction', () => {
     await expect(page.locator('#panel-title')).toHaveText(expected[1]);
     await expect(page.locator('#pos')).toHaveText(`2 of ${projects.length}`);
     await expect(page.locator('#prev')).toBeEnabled();
+    expect(pushedAt.get(expected[1]), 'Next goes to an older push').toBeLessThanOrEqual(pushedAt.get(expected[0]));
+    await expect(page.locator('#panel-body .chip-language')).toHaveText(projects[1].language ?? 'Unknown');
+    await expect(page.locator('#panel-body .chips')).toContainText(projects[1].commitBandLabel);
+    await expect(page.locator('#live')).toContainText(`${projects[1].language ?? 'unknown language'}, ${projects[1].commitBandLabel}`);
 
     await page.locator('#next').click();
     await expect(page.locator('#panel-title')).toHaveText(expected[2]);
@@ -332,6 +348,8 @@ test.describe('desktop interaction', () => {
       expect(await focusedIndex(), `ArrowRight from ${index - 1}`).toBe(index);
     }
     await expect(page.locator('#live')).toContainText(`Project ${projects.length} of ${projects.length}, ${expected.at(-1)}`);
+    // The announcement carries language and commit band in words.
+    await expect(page.locator('#live')).toContainText(`${projects.at(-1).language ?? 'unknown language'}, ${projects.at(-1).commitBandLabel}`);
 
     // ArrowRight at the end stays put rather than wrapping.
     await page.keyboard.press('ArrowRight');
@@ -406,6 +424,8 @@ test.describe('phone', () => {
     const panel = page.locator('#panel');
     await expect(panel).toHaveAttribute('data-open', 'true');
     await expect(page.locator('#panel-title')).toHaveText(expected[2]);
+    await expect(page.locator('#panel-body .chip-language')).toHaveText(projects[2].language ?? 'Unknown');
+    await expect(page.locator('#panel-body .chips')).toContainText(projects[2].commitBandLabel);
 
     const box = await panel.boundingBox();
     await settled(page);
@@ -564,6 +584,13 @@ test.describe('language colour and commit band', () => {
           dashed: getComputedStyle(swatch).borderTopStyle === 'dashed',
         }));
         return { page, tiles, swatches };
+      });
+
+      // Whatever the scheme, language and band are still in the accessible name.
+      const labels = await page.locator('.tile').evaluateAll((tiles) => tiles.map((tile) => tile.getAttribute('aria-label')));
+      labels.forEach((label, index) => {
+        expect(label, label).toContain(`, ${projects[index].language ?? 'unknown language'},`);
+        expect(label, label).toContain(`, ${projects[index].commitBandLabel},`);
       });
 
       // Same category, same paint; and each category's tiles match its legend swatch.

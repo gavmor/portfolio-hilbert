@@ -8,6 +8,36 @@ Source of truth for the build: [issue #1](https://github.com/gavmor/portfolio-hi
 
 ![The portfolio at 1280px](docs/verify/01-desktop-tiles.png)
 
+## What the page encodes
+
+| Channel | Meaning | Where it comes from |
+| --- | --- | --- |
+| **Size** (tile area) | The project's **commit-count band**: `≤ 2`, `3–5`, `6–13`, `14–37`, `38+` commits, area weights 1–5 | `commits` in `data/repos.json`, banded by `lib/commit-bands.mjs` |
+| **Colour** | The project's **primary language**: the 8 most common languages get a colour each, the long tail is `Other`, a repo with no language is `Unknown` | `language` in `data/repos.json`, categorised by `languageCategories()` in `src/derive.mjs` |
+| **Order** | Newest push first (`pushed_at` descending). Prev/Next, the arrow keys and the list view all follow it | `data/repos.json` is written already sorted and never re-sorted |
+
+Colour is never the only carrier: every tile and list row has the accessible
+name `name, language, commit band, pushed <when>, visibility`, and the same
+words appear in the tooltip, the panel, the live-region announcements and the
+two legends (a language key and a five-step size key). The push date is shown as
+information only; it no longer drives size or colour.
+
+The data file carries `commits` on every public record: the commit count of the
+default branch (one batched `gh api graphql` call per 100 repos), `null` for an
+opted-in private record. To refresh it, with `gh` authenticated:
+
+```sh
+pnpm data           # re-fetch repos, README excerpts and commit counts
+pnpm test           # the rules and the committed file
+pnpm build:site && pnpm test:e2e
+```
+
+The band edges are frozen quantiles (`lib/commit-bands.mjs`), so a refresh
+moves a project between bands only when its own count crosses an edge. Language
+colours are rank-based (`--lang-1` is the most common language), so a refresh
+can re-colour a language if the ranking changes; the legend always states the
+mapping. Field details: [docs/data.md](docs/data.md).
+
 ## Run it
 
 ```sh
@@ -61,7 +91,7 @@ and by hand (`workflow_dispatch`):
 
 | Job | What it does |
 | --- | --- |
-| **Unit tests and site build** | `pnpm install --frozen-lockfile`, `pnpm test` (94 cases), `pnpm build:site`, `pnpm artifact:check`, then uploads `dist/` as the Pages artifact |
+| **Unit tests and site build** | `pnpm install --frozen-lockfile`, `pnpm test`, `pnpm build:site`, `pnpm artifact:check`, then uploads `dist/` as the Pages artifact |
 | **Browser verification** | Playwright on desktop 1280px and iPhone 13 against `dist/` served the way Pages serves it; the report is kept when it fails |
 | **Publish to GitHub Pages** | `actions/deploy-pages`, `main` only, after both jobs are green |
 
@@ -192,7 +222,7 @@ pnpm palette:write   # rewrite the marked blocks in docs/design-tokens.css
 
 Accessibility, per the design spec: the grid is a single tab stop with a roving
 tabindex and arrow keys moving between tiles; every tile's accessible name is
-`name, language, pushed <when>, public`; the list view is the screen-reader path;
+`name, language, commit band, pushed <when>, visibility`; the list view is the screen-reader path;
 the panel is a non-modal dialog that returns focus where it came from; hover
 tooltips are `aria-hidden` and desktop-only; `prefers-reduced-motion` removes the
 transitions and the loading shimmer.
@@ -252,7 +282,7 @@ Notes:
 ## Tests
 
 ```sh
-pnpm test         # node --test test/*.test.mjs scripts/*.test.mjs — 94 cases, no test dependencies
+pnpm test         # node --test test/*.test.mjs scripts/*.test.mjs — no test dependencies
 pnpm test:e2e     # Playwright, needs `pnpm build:site` first
 ```
 
@@ -274,7 +304,7 @@ language and commit band in text, tile paint matches the legend in light and
 dark with label and page contrast asserted from computed styles, no tile is
 private or a fork, hover shows the tooltip,
 a click opens the drawer without moving a tile, `Esc` closes it and restores
-focus, the steppers walk the data order, the grid is one tab stop with arrow-key
+focus, the steppers walk the data order (`pushed_at` descending, checked against the raw data file), the grid is one tab stop with arrow-key
 travel, the list view keeps the order, the phone layout has no horizontal
 scroll, a near-miss tap opens the bottom sheet, and the dark scheme paints.
 The four acceptance screenshots — desktop, hover, drawer, phone — plus a light
