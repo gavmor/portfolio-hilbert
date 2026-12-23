@@ -1,8 +1,8 @@
 # portfolio-hilbert
 
-Every project as a tile on a squarified treemap: area follows recency, colour
-follows recency. A static page rendered from generated data, deployed to GitHub
-Pages.
+Every project as a tile on a squarified treemap: area is the project's
+commit-count band (five steps), colour is its primary language. A static page
+rendered from generated data, deployed to GitHub Pages.
 
 Source of truth for the build: [issue #1](https://github.com/gavmor/portfolio-hilbert/issues/1).
 
@@ -175,8 +175,20 @@ data/repos.json            the generated data the page fetches at runtime
 The page is plain ESM: an import map maps `d3-hierarchy` to `./vendor/…`, so the
 same `lib/treemap-layout.mjs` that runs under `node --test` runs in the browser
 with no transform step. All geometry comes from `layoutItems(projects, { width,
-gap: 4 })`, all colour from five recency bands, and `hidden` records are dropped
+gap: 4 })`, all colour from the language palette in the design tokens
+(`--lang-1…8`, `--lang-other`, `--lang-unknown`, keyed by
+`languageCategories()` in `src/derive.mjs`), and `hidden` records are dropped
 before layout.
+
+The palette is not typed by hand: `scripts/palette.mjs` derives it from d3's
+`schemeTableau10` (d3-scale-chromatic, a dev dependency), fits each hue's
+lightness so labels read at 4.5:1 and tiles stand off the page at 3:1 in both
+schemes, and splices the result into `docs/design-tokens.css`.
+
+```sh
+pnpm palette         # print the generated blocks
+pnpm palette:write   # rewrite the marked blocks in docs/design-tokens.css
+```
 
 Accessibility, per the design spec: the grid is a single tab stop with a roving
 tabindex and arrow keys moving between tiles; every tile's accessible name is
@@ -223,7 +235,7 @@ Notes:
 - Area is quantised, order is not: tiles come in five areas (weights 1–5 for
   the bands in `lib/commit-bands.mjs`; exactly five distinct areas at `gap: 0`),
   but cell `i` is always `items[i]`, so Prev/Next keep walking newest to
-  oldest. The layout never re-sorts, and recency does not affect size.
+  oldest. The layout never re-sorts, and push date does not affect size.
 - `gap` is a real gutter. It is split evenly between the two tiles that meet, so
   neighbours sit exactly `gap` apart and the canvas edge stays flush. With
   `gap: 0` the cells tile the canvas exactly (no empty cells, no dead region).
@@ -244,8 +256,12 @@ pnpm test         # node --test test/*.test.mjs scripts/*.test.mjs — 94 cases,
 pnpm test:e2e     # Playwright, needs `pnpm build:site` first
 ```
 
-Unit coverage: the treemap geometry (fill, overlap, order, recency weighting,
-degenerate counts), the derivations (recency bands, date wording), the data-layer
+Unit coverage: the treemap geometry (fill, overlap, order, commit-band
+weighting, degenerate counts), the derivations (commit bands, language
+categories, date wording), the language palette (the committed tokens equal what
+`scripts/palette.mjs` derives; every fill reads its label at 4.5:1 and the page
+at 3:1 in both schemes; fills are told apart; `Other` and `Unknown` differ), the
+data-layer
 rules, the `data:check` staleness rule (this repo's own record is ignored,
 everything else must match), the build gate (a private, forked or out-of-order
 record fails the build), the vendored dependency (import map, pin and ESM build
@@ -253,17 +269,21 @@ agree) and the artifact allowlist.
 
 `pnpm test:e2e` checks the things a browser has to answer: every project has a
 tile in data order, tile rects match `layoutItems` for the rendered width, the
-legend counts add up, no tile is private or a fork, hover shows the tooltip,
+legend counts add up and the legend, tiles, list rows and panel all state the
+language and commit band in text, tile paint matches the legend in light and
+dark with label and page contrast asserted from computed styles, no tile is
+private or a fork, hover shows the tooltip,
 a click opens the drawer without moving a tile, `Esc` closes it and restores
 focus, the steppers walk the data order, the grid is one tab stop with arrow-key
 travel, the list view keeps the order, the phone layout has no horizontal
 scroll, a near-miss tap opens the bottom sheet, and the dark scheme paints.
-The four acceptance screenshots — desktop, hover, drawer, phone — are
-committed in [docs/verify](docs/verify).
+The four acceptance screenshots — desktop, hover, drawer, phone — plus a light
+and a dark full-page shot of the language colours are committed in
+[docs/verify](docs/verify).
 
 ## Design
 
-- [docs/design.md](docs/design.md) — the visual and interaction spec: colour bands, typography,
+- [docs/design.md](docs/design.md) — the visual and interaction spec: language colour palette, typography,
   tile states, tooltip, panel, keyboard model, responsive rules, empty/loading states, assumptions.
 - [docs/design-tokens.css](docs/design-tokens.css) — the CSS variables the page uses (copied into `dist/tokens.css`).
 - [docs/design-mock.html](docs/design-mock.html) — the static mock the page was built from.
@@ -292,11 +312,13 @@ repo, the choice is recorded here:
    §11.1 rule exists because a 16–34px tile is hard to hit *with a finger*; a
    mouse click in an empty cell is left inert rather than opening a random
    project.
-6. **In list view the legend swatches are hidden** (the rows carry their own
-   swatches) while the "126 projects · data as of" caption stays.
-7. **The two palest bands sit below 3:1 against the page** (2.67 and 1.88:1).
-   That is the design spec's documented, mitigated deviation (§5, §17.13), not
-   something this implementation introduced.
+6. **In list view the size key is hidden** (there is no canvas) while the
+   language key stays, because the row swatches are coloured by it. The
+   "137 projects · tile area is …" caption stays too.
+7. **Palette slots are rank-based.** `--lang-N` is the N-th most common language
+   in the current data, so a language's colour can change when a refresh moves
+   the ranking; the legend always states the mapping. Eight named languages is
+   the cap (`TOP_LANGUAGE_COUNT`, asserted against the palette's slot count).
 8. **Playwright was a dev dependency but not a CI gate in that change.** Resolved
    by the deploy workflow: the browser suite now gates publishing (job "Browser
    verification" in `.github/workflows/deploy.yml`). Metered minutes are no

@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Gavin's projects as a recency-weighted treemap.",
+  "description": "Gavin's projects as a treemap: area by commit band, colour by language.",
   "scripts": {
     "data": "node scripts/fetch_repos.mjs",
     "data:check": "node scripts/fetch_repos.mjs --check",
@@ -12,6 +12,8 @@
     "artifact:check": "node scripts/check-artifact.mjs",
     "serve": "node scripts/serve.mjs",
     "start": "node scripts/serve.mjs",
+    "palette": "node scripts/palette.mjs",
+    "palette:write": "node scripts/palette.mjs --write",
     "test": "node --test test/*.test.mjs scripts/*.test.mjs",
     "test:e2e": "playwright test"
   },
@@ -20,6 +22,8 @@
     "playwright": "^1.65.1"
   },
   "devDependencies": {
-    "@playwright/test": "1.65.1"
+    "@playwright/test": "1.65.1",
+    "d3-color": "3.1.0",
+    "d3-scale-chromatic": "3.1.0"
   }
 }

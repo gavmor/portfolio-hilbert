@@ -4,44 +4,30 @@ import { readFileSync } from 'node:fs';
 
 import {
   DAY_MS,
-  BAND_EDGES,
-  BAND_LABELS,
   TOP_LANGUAGE_COUNT,
   UNKNOWN_LANGUAGE,
   OTHER_LANGUAGE,
   ageDays,
-  bandOf,
   relDate,
   absDate,
   formatSize,
   languageCategories,
   toProjects,
-  bandCounts,
+  commitBandCounts,
 } from '../src/derive.mjs';
+import * as derive from '../src/derive.mjs';
 import { COMMIT_BANDS, COMMIT_BAND_EDGES } from '../lib/commit-bands.mjs';
 
 const NOW = Date.parse('2026-12-10T12:00:00Z');
 const iso = (daysAgo) => new Date(NOW - daysAgo * DAY_MS).toISOString();
 
-test('band edges are the five human boundaries from the design spec', () => {
-  assert.deepEqual([...BAND_EDGES], [14, 90, 365, 1095]);
-  assert.equal(BAND_LABELS.length, 5);
-});
-
-test('bandOf sits exactly on the documented edges', () => {
-  const cases = [
-    [0, 1], [1, 1], [14, 1], [15, 2], [90, 2], [91, 3],
-    [365, 3], [366, 4], [1095, 4], [1096, 5], [4791, 5],
-  ];
-  for (const [days, expected] of cases) {
-    assert.equal(bandOf(days), expected, `bandOf(${days})`);
+test('the recency band API is gone: age is information, not an encoding', () => {
+  for (const name of ['BAND_EDGES', 'BAND_LABELS', 'bandOf', 'bandCounts']) {
+    assert.equal(name in derive, false, `${name} should not be exported`);
   }
-});
-
-test('bandOf rejects nonsense input', () => {
-  assert.throws(() => bandOf(-1), RangeError);
-  assert.throws(() => bandOf(1.5), RangeError);
-  assert.throws(() => bandOf('30'), RangeError);
+  const [project] = toProjects([{ name: 'x', pushed_at: iso(3) }], NOW);
+  assert.equal('band' in project, false, 'no recency band on the view model');
+  assert.equal(project.ageDays, 3);
 });
 
 test('ageDays floors whole days and clamps future timestamps to zero', () => {
@@ -103,7 +89,7 @@ test('formatSize reads GitHub kilobytes', () => {
   assert.throws(() => formatSize(-1), RangeError);
 });
 
-test('toProjects drops hidden records and derives age and band', () => {
+test('toProjects drops hidden records and derives age', () => {
   const records = [
     { name: 'fresh', pushed_at: iso(0), hidden: false },
     { name: 'secret', pushed_at: iso(3), hidden: true },
@@ -112,7 +98,6 @@ test('toProjects drops hidden records and derives age and band', () => {
   const projects = toProjects(records, NOW);
   assert.deepEqual(projects.map((p) => p.name), ['fresh', 'old']);
   assert.deepEqual(projects.map((p) => p.ageDays), [0, 400]);
-  assert.deepEqual(projects.map((p) => p.band), [1, 4]);
   assert.equal(projects[0].pushed_at, records[0].pushed_at, 'record fields pass through untouched');
 });
 
@@ -138,7 +123,7 @@ test('toProjects over the committed data file: every public non-fork record, new
     assert.equal(project.visibility, 'public', `${project.name} is private`);
     assert.equal(project.fork, false, `${project.name} is a fork`);
     assert.equal(project.archived, false, `${project.name} is archived`);
-    assert.ok(project.band >= 1 && project.band <= 5);
+    assert.ok(project.commitBandIndex >= 0 && project.commitBandIndex <= 4);
   }
 
   for (let index = 1; index < projects.length; index += 1) {
@@ -147,8 +132,14 @@ test('toProjects over the committed data file: every public non-fork record, new
     assert.ok(previous >= current, `${projects[index - 1].name} should not precede ${projects[index].name}`);
   }
 
-  const counts = bandCounts(projects);
+  const counts = commitBandCounts(projects);
+  assert.equal(counts.length, COMMIT_BANDS.length);
   assert.equal(counts.reduce((a, b) => a + b, 0), projects.length);
+});
+
+test('commitBandCounts tallies projects per commit band, fewest commits first', () => {
+  const projects = toProjects([rec('a', 'Go', 1), rec('b', 'Go', 2), rec('c', 'Go', 40), rec('d', 'Go', 6)], NOW);
+  assert.deepEqual(commitBandCounts(projects), [2, 0, 1, 0, 1]);
 });
 
 /** A record with only the fields the derivations read. */

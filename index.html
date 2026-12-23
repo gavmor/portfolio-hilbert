@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Projects as a treemap — Gavin Morgan</title>
-<meta name="description" content="Every public repo I own as a treemap: the newer the last push, the bigger the tile. Colour says how long it has been.">
+<meta name="description" content="Every public repo I own as a treemap: tile area steps up with commit count, and colour is the primary language.">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="./tokens.css">
 <link rel="stylesheet" href="./src/app.css">
@@ -33,16 +33,22 @@
 
 <main class="wrap" id="main">
   <h1>Projects, newest first</h1>
-  <p class="dek">A treemap of every public repo I own. Area steps up with commit count, in five bands; the busiest tiles are five times the area of the lightest. Order is still newest push first.</p>
+  <p class="dek">A treemap of every public repo I own. Area steps up with commit count, in five bands; the busiest tiles are five times the area of the lightest. Colour is the primary language. Order is still newest push first.</p>
 
   <div class="stage" id="stage">
     <div class="shimmer" id="shimmer" aria-hidden="true"></div>
-    <ul class="tiles" id="grid" role="list" aria-label="Projects as a treemap, newest first" hidden></ul>
+    <ul class="tiles" id="grid" role="list" aria-label="Projects as a treemap, newest first; area is the commit band, colour is the primary language" hidden></ul>
   </div>
 
   <figure class="legend" id="legend" hidden>
-    <h2 class="legend-head">Colour: last push</h2>
-    <ul class="legend-items" id="legend-items"></ul>
+    <div class="legend-group">
+      <h2 class="legend-head" id="legend-lang-head">Colour: primary language</h2>
+      <ul class="legend-items" id="legend-items" aria-labelledby="legend-lang-head"></ul>
+    </div>
+    <div class="legend-group legend-sizes" id="legend-sizes">
+      <h2 class="legend-head" id="legend-size-head">Area: commits</h2>
+      <ul class="legend-items" id="size-items" aria-labelledby="legend-size-head"></ul>
+    </div>
     <figcaption class="caption" id="caption"></figcaption>
   </figure>
 

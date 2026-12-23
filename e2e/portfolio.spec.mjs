@@ -4,11 +4,13 @@ import { readFileSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { layoutItems } from '../lib/treemap-layout.mjs';
-import { toProjects, bandCounts } from '../src/derive.mjs';
+import { COMMIT_BANDS } from '../lib/commit-bands.mjs';
+import { toProjects, languageCategories, commitBandCounts } from '../src/derive.mjs';
 
 /**
  * Browser verification for issue #1's acceptance list: every project renders as
- * a recency-weighted tile, the tiles fill the stage without overlapping, the
+ * a tile sized by its commit band and coloured by its primary language, the
+ * tiles fill the stage without overlapping, the
  * geometry on screen is the layout module's output, hover / click / keyboard /
  * phone-width all behave, Prev/Next still walk newest to oldest, and no private
  * or forked repo is reachable from the built page.
@@ -20,6 +22,7 @@ import { toProjects, bandCounts } from '../src/derive.mjs';
 const repoRoot = fileURLToPath(new URL('..', import.meta.url));
 const records = JSON.parse(readFileSync(new URL('../data/repos.json', import.meta.url), 'utf8'));
 const projects = toProjects(records, Date.now());
+const categories = languageCategories(projects);
 const expected = projects.map((project) => project.name);
 
 /** `src/app.mjs`'s GAP: the layout's gutter, and what the geometry check uses. */
@@ -153,10 +156,24 @@ test.describe('the treemap renders the data', () => {
 
     // Caption and legend still describe the data.
     await expect(page.locator('#caption')).toContainText(`${projects.length} projects`);
-    const counts = bandCounts(projects);
-    const legend = await page.locator('.legend-items li').evaluateAll((items) => items.map((li) => li.textContent));
-    expect(legend).toHaveLength(5);
+    await expect(page.locator('#caption')).toContainText('tile area is the commit-count band');
+    await expect(page.locator('#caption')).toContainText('colour is the primary language');
+
+    // Colour key: one entry per language category, in derive's order, each with its count in text.
+    const legend = await page.locator('#legend-items li').evaluateAll((items) => items.map((li) => li.textContent));
+    expect(legend).toHaveLength(categories.length);
     legend.forEach((text, index) => {
+      expect(text).toContain(`${categories[index].name}`);
+      expect(text).toContain(`: ${categories[index].count} project`);
+    });
+    expect(categories.reduce((sum, category) => sum + category.count, 0)).toBe(projects.length);
+
+    // Size key: the five commit bands, with their labels and counts in text.
+    const counts = commitBandCounts(projects);
+    const sizeKey = await page.locator('#size-items li').evaluateAll((items) => items.map((li) => li.textContent));
+    expect(sizeKey).toHaveLength(COMMIT_BANDS.length);
+    sizeKey.forEach((text, index) => {
+      expect(text).toContain(COMMIT_BANDS[index].label);
       expect(text).toContain(`: ${counts[index]} project`);
     });
     expect(counts.reduce((a, b) => a + b, 0)).toBe(projects.length);
@@ -225,6 +242,7 @@ test.describe('desktop interaction', () => {
     await expect(tooltip).toHaveAttribute('aria-hidden', 'true');
     await expect(tooltip.locator('.tip-name')).toHaveText(projects[0].name);
     await expect(tooltip.locator('.tip-meta')).toContainText(projects[0].language ?? 'Unknown');
+    await expect(tooltip.locator('.tip-meta')).toContainText(projects[0].commitBandLabel);
     await expect(tooltip.locator('.tip-meta')).toContainText(/pushed (today|yesterday|\d+ (days|months|years) ago|\d\.\d years ago)/);
     await expect(tooltip.locator('.tip-meta')).toContainText(/Public/);
 
@@ -466,6 +484,122 @@ test.describe('states', () => {
     await expect(page.locator('#stage')).toBeHidden();
     await expect(page.locator('#legend')).toBeHidden();
   });
+});
+
+test.describe('language colour and commit band', () => {
+  /** WCAG contrast of two `rgb(r, g, b)` strings, computed in the page's own colour space. */
+  const contrastOf = (a, b) => {
+    const lum = (css) => {
+      const [r, g, bl] = css.match(/[\d.]+/g).slice(0, 3).map(Number).map((v) => {
+        const s = v / 255;
+        return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+    };
+    const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+    return (hi + 0.05) / (lo + 0.05);
+  };
+
+  test('tiles, list rows and the legend say the language and the commit band in words', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'markup is viewport independent');
+
+    await page.goto('/');
+    await expect(page.locator('.tile')).toHaveCount(projects.length);
+
+    const tileLabels = await page.locator('.tile').evaluateAll((tiles) => tiles.map((tile) => tile.getAttribute('aria-label')));
+    tileLabels.forEach((label, index) => {
+      const project = projects[index];
+      expect(label, label).toContain(`, ${project.language ?? 'unknown language'},`);
+      expect(label, label).toContain(`, ${project.commitBandLabel},`);
+      expect(label, label).toContain(', pushed ');
+    });
+
+    await page.locator('#view-list').click();
+    const rowLabels = await page.locator('.row').evaluateAll((rows) => rows.map((row) => row.getAttribute('aria-label')));
+    expect(rowLabels).toEqual(tileLabels);
+    const meta = await page.locator('.row-meta').evaluateAll((all) => all.map((node) => node.textContent));
+    meta.forEach((text, index) => {
+      expect(text).toContain(projects[index].language ?? 'Unknown');
+      expect(text).toContain(projects[index].commitBandLabel);
+    });
+
+    // The language key stays with the list (its swatches need it); the area key goes with the canvas.
+    await expect(page.locator('#legend-items')).toBeVisible();
+    await expect(page.locator('#legend-sizes')).toBeHidden();
+
+    // Swatches are decoration for assistive tech; the legend's words carry the information.
+    expect(await page.locator('#legend .swatch[aria-hidden="true"]').count()).toBe(categories.length);
+  });
+
+  test('the panel states language and commit band, and keeps the push date as information', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'markup is viewport independent');
+
+    await page.goto('/');
+    await page.locator('.tile').nth(3).click();
+    const body = page.locator('#panel-body');
+    await expect(body.locator('.chip-language')).toHaveText(projects[3].language ?? 'Unknown');
+    await expect(body.locator('.chips')).toContainText(projects[3].commitBandLabel);
+    await expect(body.locator('.panel-meta')).toContainText('Commits');
+    await expect(body.locator('.panel-meta')).toContainText(projects[3].commitBandLabel);
+    await expect(body.locator('.panel-when')).toContainText(/^pushed /);
+  });
+
+  for (const scheme of ['light', 'dark']) {
+    test(`${scheme}: colour follows the language, legend and tiles agree, labels and page contrast hold`, async ({ page }, testInfo) => {
+      test.skip(testInfo.project.name !== 'desktop', 'verified once per scheme');
+
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.goto('/');
+      await expect(page.locator('.tile')).toHaveCount(projects.length);
+
+      const paint = await page.evaluate(() => {
+        const page = getComputedStyle(document.body).backgroundColor;
+        const tiles = [...document.querySelectorAll('.tile')].map((tile) => ({
+          bg: getComputedStyle(tile).backgroundColor,
+          ink: getComputedStyle(tile).color,
+          dashed: getComputedStyle(tile).borderTopStyle === 'dashed',
+        }));
+        const swatches = [...document.querySelectorAll('#legend-items .swatch')].map((swatch) => ({
+          bg: getComputedStyle(swatch).backgroundColor,
+          dashed: getComputedStyle(swatch).borderTopStyle === 'dashed',
+        }));
+        return { page, tiles, swatches };
+      });
+
+      // Same category, same paint; and each category's tiles match its legend swatch.
+      const byCategory = new Map();
+      projects.forEach((project, index) => {
+        const key = project.languageCategory;
+        byCategory.set(key, [...(byCategory.get(key) ?? []), paint.tiles[index]]);
+      });
+      categories.forEach((category, index) => {
+        const tiles = byCategory.get(category.name);
+        expect(tiles.length, category.name).toBe(category.count);
+        for (const tile of tiles) {
+          expect(tile.bg, `${category.name} tile`).toBe(paint.swatches[index].bg);
+          expect(tile.dashed, `${category.name} tile outline`).toBe(paint.swatches[index].dashed);
+        }
+      });
+
+      // Every category is its own colour, and Unknown is outlined where Other is solid.
+      const fills = categories.map((_, index) => paint.swatches[index].bg);
+      expect(new Set(fills).size).toBe(categories.length);
+      const other = categories.findIndex((category) => category.name === 'Other');
+      const unknown = categories.findIndex((category) => category.name === 'Unknown');
+      expect(other).toBeGreaterThanOrEqual(0);
+      expect(unknown).toBeGreaterThanOrEqual(0);
+      expect(paint.swatches[unknown].dashed).toBe(true);
+      expect(paint.swatches[other].dashed).toBe(false);
+
+      // Label ink on every tile at 4.5:1; every filled tile against the page at 3:1.
+      paint.tiles.forEach((tile, index) => {
+        expect(contrastOf(tile.ink, tile.bg), `${projects[index].name} label contrast`).toBeGreaterThanOrEqual(4.5);
+        if (!tile.dashed) expect(contrastOf(tile.bg, paint.page), `${projects[index].name} against the page`).toBeGreaterThanOrEqual(3);
+      });
+
+      await page.screenshot({ path: shot(`05-desktop-${scheme}-language.png`), fullPage: true });
+    });
+  }
 });
 
 test.describe('scheme and motion', () => {

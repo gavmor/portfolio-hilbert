@@ -1,33 +1,19 @@
 /**
  * Pure derivations for the portfolio page (gavmor/portfolio-hilbert#1).
  *
- * Everything the design spec (docs/design.md §3, §5, §6) computes *at render
- * time* rather than storing in data/repos.json lives here: age in days, the
- * recency band, the relative-date string, absolute dates, the size label and
- * the `hidden` filter. No DOM, no fetch — exercised directly by
- * test/derive.test.mjs.
+ * Everything the design spec (docs/design.md §3, §5, §6, §18) computes *at
+ * render time* rather than storing in data/repos.json lives here: the commit
+ * band, the language category, age in days, the relative-date string, absolute
+ * dates, the size label and the `hidden` filter. No DOM, no fetch — exercised
+ * directly by test/derive.test.mjs.
  *
  * @module derive
  */
 
-import { commitBandOf } from '../lib/commit-bands.mjs';
+import { COMMIT_BANDS, commitBandOf } from '../lib/commit-bands.mjs';
 
 /** Milliseconds in a day. */
 export const DAY_MS = 86_400_000;
-
-/**
- * Recency band edges in days: band 1 ≤ 14, 2 ≤ 90, 3 ≤ 365, 4 ≤ 1095, else 5.
- * Human dates, not quantiles — see docs/design.md §5.
- *
- * @deprecated Recency no longer drives size or colour (docs/design.md §18).
- *   Kept only so the UI keeps rendering until its colour/legend work replaces
- *   it with language categories; delete with {@link BAND_LABELS}, {@link bandOf}
- *   and {@link bandCounts} then.
- */
-export const BAND_EDGES = Object.freeze([14, 90, 365, 1095]);
-
-/** Legend labels, in band order. @deprecated See {@link BAND_EDGES}. */
-export const BAND_LABELS = Object.freeze(['≤ 2 weeks', '≤ 3 months', '≤ 1 year', '≤ 3 years', 'older']);
 
 const MONTHS = Object.freeze(['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']);
 
@@ -43,21 +29,6 @@ export function ageDays(pushedAt, now = Date.now()) {
   const pushed = Date.parse(pushedAt);
   if (Number.isNaN(pushed)) throw new RangeError(`pushed_at is not a valid date: ${String(pushedAt)}`);
   return Math.max(0, Math.floor((now - pushed) / DAY_MS));
-}
-
-/**
- * Recency band for an age in days: 1 (freshest) … 5 (oldest).
- * @param {number} days Non-negative integer.
- * @returns {1|2|3|4|5}
- */
-export function bandOf(days) {
-  if (!Number.isInteger(days) || days < 0) {
-    throw new RangeError(`days must be a non-negative integer, received ${String(days)}`);
-  }
-  for (let index = 0; index < BAND_EDGES.length; index += 1) {
-    if (days <= BAND_EDGES[index]) return /** @type {1|2|3|4|5} */ (index + 1);
-  }
-  return 5;
 }
 
 /**
@@ -163,9 +134,8 @@ export function languageCategories(projects, topN = TOP_LANGUAGE_COUNT) {
  *   tile's area. A record with no `commits` (`null`, i.e. a private tile, or
  *   absent) is in the lowest band.
  * - `languageCategory`: the colour key, one of {@link languageCategories}'s names.
- * - `ageDays`: information only (tooltip, panel, list). `band` is the old
- *   recency band, kept only until the UI stops colouring by it; it drives
- *   neither size nor, going forward, colour.
+ * - `ageDays`: information only (tooltip, panel, list); it drives neither size
+ *   nor colour.
  *
  * Order is preserved exactly as committed (newest first); the treemap's leaf
  * order *is* the data order, so this never sorts.
@@ -185,7 +155,6 @@ export function toProjects(records, now = Date.now()) {
     return {
       ...record,
       ageDays: days,
-      band: bandOf(days),
       commitBand: band.id,
       commitBandIndex: band.index,
       commitBandLabel: band.label,
@@ -195,15 +164,12 @@ export function toProjects(records, now = Date.now()) {
 }
 
 /**
- * Project counts per band, in band order: `[13, 29, 38, 23, 22]`.
- * @param {readonly object[]} projects View-model projects.
+ * Project counts per commit band, in band order (fewest commits first).
+ * @param {readonly {commitBandIndex: number}[]} projects View-model projects.
  * @returns {number[]} Five counts.
  */
-export function bandCounts(projects) {
-  const counts = [0, 0, 0, 0, 0];
-  for (const project of projects) {
-    const band = bandOf(project.ageDays);
-    counts[band - 1] += 1;
-  }
+export function commitBandCounts(projects) {
+  const counts = COMMIT_BANDS.map(() => 0);
+  for (const project of projects) counts[project.commitBandIndex] += 1;
   return counts;
 }

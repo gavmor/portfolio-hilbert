@@ -18,18 +18,18 @@ choice is made here and listed under [Assumptions](#17-assumptions-where-the-iss
 
 ## 1. What the page is
 
-A single page. One tile per project, tiled as a squarified treemap that fills the stage edge to edge. Recency is
-encoded twice from the same field: **area** (weighted by how recently the repo was pushed) and **colour** (five
-quantised bands of that same age). List order is newest push first, and nothing else on the page claims attention.
+A single page. One tile per project, tiled as a squarified treemap that fills the stage edge to edge. Two facts are
+encoded, each once: **area** is the project's commit-count band (five steps, §18) and **colour** is its primary
+language (§5). List order is newest push first; the push date is information, shown in text, not an encoding.
 
 Three rules that resolve most design arguments:
 
 1. **Area is structure, not decoration.** The mosaic fills the stage: no row/column grid, no headers, no sorting
-   controls, no axes, and no region held in reserve for cells that do not exist. A newer push visibly buys more
+   controls, no axes, and no region held in reserve for cells that do not exist. A busier repo visibly buys more
    room, so the page has no need for a scale or a sort control.
-2. **Recency is the only channel.** Area and hue both carry that one fact; language, stars, forks and visibility
-   are text, never size and never hue. Two encodings of recency is the budget — a third fact would need a second
-   legend.
+2. **One fact per channel.** Area carries commit volume and hue carries language; stars, forks, visibility and
+   push date are text, never size and never hue. A third encoded fact would need a second legend. Neither channel
+   is ever the only carrier: both facts are always also in words (§5).
 3. **Quiet chrome, loud data.** Paper, ink and one green. No cards, shadows or gradients behind the data; the
    only elevated surfaces are the tooltip and the detail panel.
 
@@ -57,10 +57,12 @@ Copy (final, use verbatim — this is what ships in `index.html` and `src/app.mj
 | Slot | Text |
 | --- | --- |
 | h1 | `Projects, newest first` |
-| dek | `A treemap of every public repo I own. Area is weighted by recency — the newest tile is about six times the oldest — and colour tracks the same clock.` |
-| legend heading | `Colour: last push` |
-| legend ticks | `≤ 2 weeks` · `≤ 3 months` · `≤ 1 year` · `≤ 3 years` · `older` |
-| caption | `126 projects · tile area weighted by recency, newest ≈ 6× the oldest · data as of 10 Dec 2026` (count and date come from the data; see §3) |
+| dek | `A treemap of every public repo I own. Area steps up with commit count, in five bands; the busiest tiles are five times the area of the lightest. Colour is the primary language. Order is still newest push first.` |
+| legend headings | `Colour: primary language` · `Area: commits` |
+| legend entries | each language category (`TypeScript 40`, …, `Other 9`, `Unknown 12`) · the five bands `≤ 2 commits` · `3–5 commits` · `6–13 commits` · `14–37 commits` · `38+ commits`, each with its count |
+| caption | `137 projects · tile area is the commit-count band · colour is the primary language · data as of 23 Dec 2026` (count and date come from the data; see §3) |
+| tile / row accessible name | `name, language, commit band, pushed <relative>, visibility` — e.g. `cljn-cosmo, C, 38+ commits, pushed today, public` (`unknown language` when there is none) |
+| tooltip meta | `C · 38+ commits · pushed today · Public` |
 
 ---
 
@@ -74,7 +76,7 @@ an array already sorted by `pushed_at` descending — *do not re-sort*. Fields u
 | `name` | tile monogram, tooltip, panel title, list row |
 | `description` | tooltip and panel body; `null` → fallback copy |
 | `language` | meta chip; `null` → `Unknown` |
-| `pushed_at` | order (given) + recency band + all dates |
+| `pushed_at` | order (given) + all dates (information only; neither area nor colour) |
 | `created_at`, `size`, `topics`, `stars` | panel meta only |
 | `commits` | commit band (§18): area weight and legend; panel meta |
 | `html_url`, `homepage`, `live_url` | panel links |
@@ -120,11 +122,9 @@ The tiling is **delegated, not hand-rolled** (issue #1): the module calls `d3-hi
 `treemapSquarify` and adds the weight model, stable indexing, gutters and the degenerate cases. Nothing in this
 document re-derives geometry — if the page and this text ever disagree, the module is right.
 
-**Area is the recency encoding.** Weight `w = 1 + 5·exp(−ageDays / 300)`, so the freshest tile is about 6× the
-area of one untouched for years, and a 300-day-old project still carries `exp(−1) ≈ 37%` of that bonus. `ageDays`
-comes from `src/derive.mjs`; a record with no usable date is weighted as the oldest rather than guessed. That is
-the page's one tunable and it lives in one named constant (`RECENCY_DECAY_DAYS`); `BASE_WEIGHT` and
-`NEWEST_WEIGHT` are its ends (1 and 6).
+**Area is the commit band.** Weight is `commitWeightOf(commits)`, 1–5 by the five bands of §18, so the busiest tile
+is 5× the area of the lightest. Push date is not an input: it orders the tiles and appears as text. (The earlier
+`1 + 5·exp(−ageDays / 300)` recency curve was retired; `RECENCY_DECAY_DAYS` no longer exists.)
 
 **The mosaic fills the stage.** There is no empty tail, no reserved region and no dead corner: `gap` is a gutter
 *between* neighbours only, so the outer edge sits flush against the stage (§4.1). Squares are the target, not the
@@ -165,7 +165,8 @@ area once per paint:
 | monogram size | `clamp(11px, shorter side × 0.22, 18px)` | `FONT_MIN`, `FONT_SCALE`, `FONT_MAX` |
 | edge | 1px inset `--tile-edge` on every tile | `.tile` |
 
-Monogram = first character of `name`, uppercased, `--font-mono`, centred, colour `--cell-ink-{band}`. It is
+Monogram = first character of `name`, uppercased, `--font-mono`, centred, colour `--lang-ink` (`--lang-unknown-ink` on an
+`Unknown` tile). It is
 decorative echo, not information — the accessible name is the full repo name, so hide it from AT
 (`aria-hidden="true"`). A tile that drops below the thresholds on resize loses its monogram; nothing is rebuilt
 for a resize.
@@ -203,59 +204,65 @@ The layout answers the awkward cases instead of drawing holes:
 
 - `featured` → 1px `--accent` inset stroke (`box-shadow: inset 0 0 0 1px var(--accent)`), no size or position
   change. Zero records are featured today; the rule exists so the flag is not ignored.
-- `fork: true` (only when built with `--include-forks`) → `opacity: .45` and `--cell-5` fill overridden by a
+- `fork: true` (only when built with `--include-forks`) → `opacity: .45` and the language fill overridden by a
   neutral `--cell-muted`; tooltip and panel carry a `Fork` badge. Today's data has none.
 - `archived: true` → `Archived` badge in tooltip/panel only, no tile change.
 
 ### 4.4 Legend
 
-Under the stage, one row, wrapping on narrow screens:
+Under the stage, two keys and the caption, each key wrapping on narrow screens:
 
 ```
-Colour: last push
-            ▪▪▪▪▪▪   ▪▪▪▪▪▪   ▪▪▪▪▪▪   ▪▪▪▪▪▪   ▪▪▪▪▪▪
-            ≤2 wks    ≤3 mos    ≤1 yr     ≤3 yrs   older
-             14        29        38        23       22
+Colour: primary language
+  ▪ TypeScript 40   ▪ Python 30   ▪ JavaScript 15   ▪ Go 10   …   ▪ Other 9   ┆ Unknown 12
+Area: commits
+  ▪ ≤ 2 commits 32   ▪ 3–5 commits 28   ▪ 6–13 commits 24   ■ 14–37 commits 26   ■ 38+ commits 27
+137 projects · tile area is the commit-count band · colour is the primary language · data as of 23 Dec 2026
 ```
 
-12 × 12px swatch, radius 2px, band fill; label `--text-xs` `--muted`; count on a second line, `--text-xs`
-`--ink`. The whole caption is a `<ul>` of five `<li>`s, each an `sr-only`-friendly sentence
-(`"≤ 2 weeks: 14 projects"`) with the visual label `aria-hidden`. The counts are `bandCounts(projects)`, so they
-always add up to the record count (126 today: 14 / 29 / 38 / 23 / 22). Legend is the only place band→colour is
-explained, so it never scrolls away from the page top — keep it in flow directly under the stage.
+**Colour key:** one entry per `languageCategories(projects)` category, in that order; 12 × 12px swatch, radius 2px,
+the category's fill (a dashed outline for `Unknown`); label `--text-xs` `--muted`; count `--text-xs` `--ink`.
+**Size key:** the five commit bands, smallest first, each swatch a neutral square drawn at that band's area
+(side ∝ √weight), with its count. Each key is a `<ul>` labelled by its heading; each `<li>` carries a spoken
+sentence (`"TypeScript: 40 projects"`, `"Other (languages outside the most common): 9 projects"`,
+`"38+ commits: 27 projects, 5 times the smallest tile's area"`) with the visual label `aria-hidden`. Counts add up
+to the record count by construction (`languageCategories`, `commitBandCounts`). In list view the colour key stays
+(the row swatches need it) and the size key is hidden with the canvas. The keys sit in flow directly under the stage.
 
 ---
 
 ## 5. Colour
 
-Single-hue green ladder, harmonised with gavmor.com's accent. Five quantised bands, not a continuous ramp: with
-126 tiles a continuous gradient hides differences the eye cannot integrate, whereas five steps can be compared
-against five labelled swatches.
+Colour is the **primary language**, a categorical channel. Area is the commit band (§18); the two never encode the
+same field. `src/derive.mjs` exports the categories (`languageCategories`): the top 8 named languages, then `Other`
+(the long tail pooled) and `Unknown` (no language detected). The palette is keyed to those, in legend order.
 
-| Band | Age | Light fill | Contrast vs paper | Dark fill | Contrast vs paper |
-| --- | --- | --- | --- | --- | --- |
-| 1 | ≤ 14 days | `#14523a` | 8.68 | `#b7dcc4` | 11.05 |
-| 2 | ≤ 90 days | `#2c6d50` | 5.84 | `#9ac6ad` | 8.70 |
-| 3 | ≤ 1 year | `#4b8a6a` | 3.88 | `#7aa98f` | 6.22 |
-| 4 | ≤ 3 years | `#79a488` | 2.67 | `#5d8a71` | 4.20 |
-| 5 | > 3 years | `#b0bcaa` | 1.88 | `#4a6154` | 2.46 |
+| Key | Category | Token (light / dark) | How it reads |
+| --- | --- | --- | --- |
+| `1`…`8` | the 8 most common languages | `--lang-1`…`--lang-8` | one hue each, from d3's `schemeTableau10` |
+| `other` | `Other` | `--lang-other` | solid neutral grey (chroma 0) |
+| `unknown` | `Unknown` | `--lang-unknown`, `--lang-unknown-edge` | **outlined**, not filled: quiet surface colour with a 2px dashed edge |
 
-- Band edges are **human dates**, not quantiles: the median project is 204 days old and the oldest is 13 years,
-  so equal-width age bins would collapse into one colour. 14/90/365/1095 days splits today's 126 records 14 / 29 /
-  38 / 23 / 22 — even enough to read, round enough to label.
-- Luminance decreases monotonically band 1 → 5 (steps of 1.42–1.51:1 in light, 1.27–1.71:1 in dark). Monotone
-  luminance means the scale survives every form of colour blindness; hue never carries alone.
-- Dark scheme reverses the direction (fresh = brightest) because on a dark field "brighter" reads as "more".
-- **Text on tiles** (`--cell-ink-1..5`): bands 1–3 take paper (`#faf9f5`), bands 4–5 take ink (`#1b201d`) in the
-  light scheme, mirrored in dark. Worst pairing is 3.73:1 (dark band 4) — small monograms still pass AA at
-  13px/600 because they are ≥3:1 and non-essential.
-- **Contrast policy.** Bands 1–3 clear 3:1 against the page in both schemes; bands 4–5 do not (2.67 / 1.88).
-  This is deliberate: forcing the pale end to 3:1 compresses the ladder into three visually identical dark
-  greens and destroys the "fades as it ages" reading that the issue asks for. The information is never
-  colour-only — every tile carries its date in the tooltip, the accessible name, the list view and the panel, and
-  every tile keeps a 1px `--tile-edge` boundary. Treat this as a documented, mitigated deviation, not an
-  oversight (§16 checklist has the verification items).
-- No red/green pairing anywhere, no colour for language, no colour for stars.
+- **Where the values come from.** `scripts/palette.mjs` takes eight hues of d3-scale-chromatic's `schemeTableau10`
+  (pink is dropped, it sits ΔE 24–30 from red; the grey is `Other`'s job) and moves each hue's HCL lightness the
+  shortest distance that makes it legible. `pnpm palette:write` splices the result into `design-tokens.css` between
+  its BEGIN/END markers, so nobody types a hex. `test/palette.test.mjs` fails if the file drifts from the derivation.
+- **Light scheme:** the hues are darkened until paper-coloured ink reads on them at ≥ 4.75:1. **Dark scheme:** they
+  are lightened until page-coloured ink reads on them at ≥ 4.75:1. In each theme the page colour *is* the label ink,
+  so that one condition buys both bars that matter: label on tile (≥ 4.5:1) and tile against the page (≥ 3:1, since
+  the page is the ink). Every filled tile clears both in both schemes (asserted in the unit and e2e suites).
+- **Text on tiles** is `--lang-ink` for every filled tile (paper in light, page-dark in dark): one token, never
+  computed in JS. `Unknown` takes `--lang-unknown-ink` on its surface fill.
+- **`Other` vs `Unknown`** differ by *form*, not just shade: a solid grey tile against a hollow dashed one stay
+  distinct in greyscale, for colour-blind readers and in print. Their fills are also ΔE ≥ 20 apart.
+- **Distinctness.** Every pair of the nine fills is ΔE ≥ 20 (CIE76) in both schemes. Eight hues is the ceiling for
+  a legend that can be matched by eye; the long tail is why `Other` exists.
+- **Slots are rank-based:** `--lang-N` is the N-th most common language *in the current data*, so a language's
+  colour can change when the data refreshes and the ranking moves. The legend always states the mapping.
+- **Never colour alone.** Language and commit band are in words wherever a tile appears: the tile's accessible
+  name, the tooltip, the list row, the panel chips, and the legend (swatch `aria-hidden`, a spoken sentence beside
+  it). The size key lists the five bands with counts.
+- No red/green pairing carries meaning on its own, and stars and visibility are text, not colour.
 
 ---
 
@@ -421,15 +428,16 @@ A `Tiles · List` segmented toggle in the header, right-aligned, 32px tall, `ari
 same projects in the same order; the panel behaves identically.
 
 ```
-   swatch  name                                   language   last push
-   ▪       us-cartograms                          HTML       1 day ago
+   swatch  name                                   language        commit band · last push
+   ▪       us-cartograms                          HTML            6–13 commits · 1 day ago
            US cartograms in Vega-Lite: ZIP-code dot map…      (1 line, --muted)
-   ▪       humanitarian-needs-report              Python     1 day ago
+   ▪       humanitarian-needs-report              Python          38+ commits · 1 day ago
 ```
 
-One `<ol>`; each row a 44px-min-height `<button>` spanning the full width, band swatch 12×12 at the left margin
-(so the colour legend still applies), name mono `--text-base`, description `--text-sm` muted, language and date
-right-aligned mono. Rows are focusable in DOM order (no roving tabindex here); Tab moves row to row. This view is
+One `<ol>`; each row a 44px-min-height `<button>` spanning the full width, language swatch 12×12 at the left margin
+(so the colour key still applies), name mono `--text-base`, description `--text-sm` muted, language, commit band and
+date right-aligned mono (language on the first line, `band · date` on the second). The row's accessible name is the
+tile's (`name, language, commit band, pushed …, visibility`). Rows are focusable in DOM order (no roving tabindex here); Tab moves row to row. This view is
 plain HTML — it is also what renders when the grid cannot (no JS, `<noscript>` fallback links to
 `data/repos.json`).
 
@@ -561,9 +569,8 @@ Full drop-in file: [`design-tokens.css`](./design-tokens.css). Copy it, do not r
 :root {
   --paper: #faf9f5;  --ink: #292c29;  --muted: #656d65;  --rule: #d8ddd4;
   --accent: #355e4c; --accent-ink: #faf9f5; --surface: #f3f1e9; --surface-raised: #fffefb;
-  --cell-1: #14523a; --cell-2: #2c6d50; --cell-3: #4b8a6a; --cell-4: #79a488; --cell-5: #b0bcaa;
-  --cell-ink-1: #faf9f5; --cell-ink-2: #faf9f5; --cell-ink-3: #faf9f5;
-  --cell-ink-4: #1b201d; --cell-ink-5: #1b201d;
+  --lang-1…8, --lang-other, --lang-unknown, --lang-unknown-edge, --lang-ink, --lang-unknown-ink: generated by
+  `scripts/palette.mjs` into design-tokens.css (light and dark); see §5 and the file for the values.
   --cell-empty: #eeecdf; --empty-edge: #dedbcd; --cell-muted: #c6c8c0; --curve: #c2c9bb; --tile-edge: rgba(27,32,29,.14);
   --focus-ring: #292c29; --focus-ring-gap: #faf9f5;
   --font-serif: Georgia, 'Iowan Old Style', 'Times New Roman', serif;
@@ -581,9 +588,7 @@ Full drop-in file: [`design-tokens.css`](./design-tokens.css). Copy it, do not r
   :root {
     --paper: #1b201d; --ink: #e8ebe5; --muted: #adb8ac; --rule: #424b43;
     --accent: #a9d0b8; --accent-ink: #1b201d; --surface: #212723; --surface-raised: #262d28;
-    --cell-1: #b7dcc4; --cell-2: #9ac6ad; --cell-3: #7aa98f; --cell-4: #5d8a71; --cell-5: #4a6154;
-    --cell-ink-1: #1b201d; --cell-ink-2: #1b201d; --cell-ink-3: #1b201d;
-    --cell-ink-4: #faf9f5; --cell-ink-5: #faf9f5;
+    --lang-1…8, --lang-other, … as above, refitted for the dark page (lightened until the dark ink reads on them).
     --cell-empty: #242b26; --cell-muted: #3a413b; --curve: #4a564d; --tile-edge: rgba(250,249,245,.12);
     --focus-ring: #e8ebe5; --focus-ring-gap: #1b201d;
     --shadow-panel: 0 1px 2px rgba(0,0,0,.4), 0 16px 40px rgba(0,0,0,.45);
@@ -610,9 +615,9 @@ still renders; do not use them for the mosaic.
 ├──────────────────────────────────────────────────────────────────────┤
 │                                                                      │
 │  Projects, newest first                                         48   │
-│  A treemap of every public repo I own. Area is weighted by           │
-│  recency — the newest tile is about six times the oldest —           │
-│  and colour tracks the same clock.                                   │
+│  A treemap of every public repo I own. Area steps up with            │
+│  commit count, in five bands. Colour is the primary language.        │
+│  Order is still newest push first.                                   │
 │                                                                      │
 │   ████████████████████ ███████████ █████████ ██████████       960²   │
 │   ████████████████████ ███████████ █████████ ██████████     mosaic   │
@@ -625,10 +630,12 @@ still renders; do not use them for the mosaic.
 │   ████████████████████ █████████ █████████ ████████████              │
 │   ████████████████████ █████████ █████████ ████████████              │
 │                                                                      │
-│  Colour: last push                                              24   │
-│  ▪ ≤2wks 14   ▪ ≤3mos 29   ▪ ≤1yr 38   ▪ ≤3yrs 23   ▪ older 22       │
-│  126 projects · tile area weighted by recency, newest ≈ 6×           │
-│  the oldest · data as of 10 Dec 2026                                 │
+│  Colour: primary language                                       24   │
+│  ▪ TypeScript 40  ▪ Python 30  ▪ JavaScript 15  ▪ Go 10  ▪ …         │
+│  Area: commits                                                       │
+│  ▪ ≤ 2 commits 32  ▪ 3–5 commits 28  ■ 6–13 24  ■ 14–37 26  ■ 38+ 27 │
+│  137 projects · tile area is the commit-count band · colour is       │
+│  the primary language · data as of 23 Dec 2026                       │
 │                                                                      │
 │ gavmor.com · source · issue #1                                  48   │
 └──────────────────────────────────────────────────────────────────────┘
@@ -656,7 +663,7 @@ still renders; do not use them for the mosaic.
 │                                                  │ Created …         │
 │                                                  │                   │
 │                                                  │ ‹ 1 of 126 ›      │
-│  Colour: last push                               │                   │
+│  Colour: primary language                        │                   │
 └──────────────────────────────────────────────────┴───────────────────┘
 
    the stage keeps its size and position — the drawer overlays it, so no
@@ -681,8 +688,8 @@ still renders; do not use them for the mosaic.
 │██████ ███ ██ ████  │   │85vh, scrolls       │
 │██████ ███ ██ ████  │   │                    │
 │                    │   │                    │
-│Colour: last push   │   │  ‹ 1 of 126 ›      │
-│▪≤2w ▪≤3m ▪≤1y ▪>3y │   │  44px targets      │
+│Colour: language    │   │  ‹ 1 of 126 ›      │
+│▪TS ▪Py ▪JS ▪Go …   │   │  44px targets      │
 └────────────────────┘   └────────────────────┘
 
   a tap resolves to the nearest cell centre; ▦ / ☰ swaps mosaic ⇄ list
@@ -721,8 +728,12 @@ Layout & drawing
 
 Colour & type
 
-- [ ] Fill = band 1–5 from `ageDays` with edges 14 / 90 / 365 / 1095 days; legend shows all five with counts.
-- [ ] Monogram ink flips at band 4 (`--cell-ink-*`), never computed in JS.
+- [ ] Fill = the project's language category (`languageCategories`: top 8, `Other`, `Unknown`) via `--lang-N`,
+      `--lang-other`, `--lang-unknown`; the colour key lists every category with its count, the size key the five
+      commit bands.
+- [ ] Label ink is one token (`--lang-ink`), never computed in JS; every filled tile is ≥ 4.5:1 against it and ≥ 3:1
+      against the page, in both schemes (`pnpm test` and the e2e suite assert it).
+- [ ] `Other` is a solid neutral grey and `Unknown` a dashed outline: distinct, and distinct in greyscale.
 - [ ] Light and dark schemes both correct under `prefers-color-scheme`; no manual toggle.
 - [ ] Serif prose, mono names/dates, no webfont requests in the network panel.
 
@@ -740,8 +751,9 @@ Accessibility
 - [ ] Focus returns to the originating tile/row on close.
 - [ ] List view toggles without losing order, and works with JS disabled via the `<noscript>` path.
 - [ ] `prefers-reduced-motion` removes transforms and the shimmer.
-- [ ] Contrast: body text ≥ 4.5:1; band 1–3 fills ≥ 3:1; bands 4–5 documented as the mitigated deviation in §5.
-- [ ] Every tile's accessible name = name, language, relative date, visibility.
+- [ ] Contrast: body text ≥ 4.5:1; every filled tile ≥ 3:1 against the page and ≥ 4.5:1 against its label (§5).
+- [ ] Every tile's and list row's accessible name = name, language, commit band, relative date, visibility; the
+      tooltip, panel chips and both legends say language and commit band in text.
 
 States
 
@@ -755,14 +767,14 @@ States
 1. **Palette source.** Derived from gavmor.com's existing tokens (`--paper #faf9f5`, `--ink #292c29`,
    `--accent #355e4c`) so the portfolio reads as the same site as the blog.
 2. **Theme.** System light/dark only; no in-page toggle in v1 (matches the blog).
-3. **Fill = recency, always.** The issue says colour follows recency, so language is never a colour channel. A
-   language-colour mode is explicitly out of scope; adding it would require a second legend.
-4. **Five quantised bands, not a continuous ramp** — the data spans 13 years with a 204-day median; equal-width
-   age bins would be one colour, quantiles would shift on every rebuild. Band edges are fixed dates.
-5. **Area carries recency too.** The issue asked for a space-filling-curve tiling, which gave every project the
-   same cell and therefore no visual weight; Gavin replaced it with a recency-weighted treemap so the newest work
-   gets ~6× the area of the oldest. Colour is now the second reading of the same clock, not the only one. The
-   comparison that justified the swap is in [`treemap-spike.md`](./treemap-spike.md).
+3. **Fill = primary language.** Colour is categorical (top 8 languages, `Other`, `Unknown`); area is the commit
+   band (§18). Recency colour bands were retired: push date stays in the tooltip, list, panel and accessible name
+   as information only.
+4. **Five commit bands, not a continuous ramp** — see §18 for the edges and why they are frozen quantiles.
+5. **Area is the commit band.** The issue asked for a space-filling-curve tiling, which gave every project the
+   same cell and therefore no visual weight; Gavin replaced it with a weighted treemap. Area first followed
+   recency and now follows commit volume (§18); colour is the primary language. The comparison that justified
+   the swap is in [`treemap-spike.md`](./treemap-spike.md).
 6. **Every cell is a project.** With the curve went the lattice and its empty tail: 126 records fill the stage,
    and the 4px gutter is the only space that is not a tile.
 7. **`hidden` is filtered by the renderer, `featured` gets an inset accent ring.** The data layer emits both and
@@ -777,17 +789,16 @@ States
 11. **No runtime GitHub API calls, no webfonts, no analytics.** One committed JSON, three system font stacks.
 12. **Touch model** = nearest-centre hit testing plus panel steppers; the mosaic is not made tappable by enlarging
     cells, because that would relayout the treemap for phones.
-13. **Accessibility target** — WCAG 2.2 AA for text, controls and focus; the two palest bands sit below 3:1
-    against the page by design, mitigated by the tooltip/list/panel text alternatives, the 1px tile edge and the
-    legend. If an auditor requires 3:1 on every band, raise `--cell-4`/`--cell-5` toward `--cell-3` — the
-    ladder narrows but nothing else in this spec changes.
+13. **Accessibility target** — WCAG 2.2 AA for text, controls and focus. Every filled tile clears 4.5:1 against its
+    label and 3:1 against the page in both schemes (§5), and language and commit band are always in text too.
+    `Unknown` is an outline, so its 3:1 is carried by its 2px dashed edge rather than a fill.
 
 ### Open for Gavin (not blocking)
 
 - Featured projects: `featured` exists in the data but nothing is flagged; pick 3–5 and the ring appears.
 - Private case-study tiles (`showPrivate`) and forks (`--include-forks`) — both are data decisions, but they
   change the mosaic: extra tiles take area from every existing tile rather than occupying spare cells, and a
-  fork's neutral fill would sit next to the recency ladder.
+  fork's neutral fill would sit next to the language colours.
 - Whether the page replaces or links from gavmor.github.io.
 
 ---
@@ -842,5 +853,6 @@ exactly five distinct areas; with a gutter they stay ordered by band. The build 
 list: the top 8 languages by project count (ties alphabetical), then `Other` (the long tail, pooled), then
 `Unknown` (`language` null or empty). `TOP_LANGUAGE_COUNT = 8` because on today's data (17 languages + 12 unknown)
 the 8th language has 2 repos and the 9th has 1, so the cut falls on a gap rather than splitting a tie: 116 repos get
-their own colour, 9 are `Other`, 12 `Unknown`. Each project carries its `languageCategory`. The old recency `band` and
-`BAND_*` exports remain in `derive.mjs`, marked deprecated, only until the UI task removes the recency colours.
+their own colour, 9 are `Other`, 12 `Unknown`. Each project carries its `languageCategory`. The recency `band`
+and `BAND_*` exports are gone from `derive.mjs`; colour is keyed to these categories (§5), and `commitBandCounts`
+feeds the size key.
